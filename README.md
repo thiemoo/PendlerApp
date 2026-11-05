@@ -9,7 +9,7 @@ Version 1: Tankbelege, Deutschland-Ticket, Fahrten, Auswertung.
 ./gradlew :desktop:run
 ```
 
-In IntelliJ: Ordner als Gradle-Projekt öffnen, dann `de.pendler.desktop.Launcher` starten.
+In IntelliJ: Ordner als Gradle-Projekt öffnen, dann `de.pendler.desktop.PendlerApp` starten.
 Tests: `./gradlew test`
 
 Die Daten liegen in `~/.pendlerapp/pendler.db` (SQLite). Andere Datei: JVM-Option `-Dpendler.db=pfad/zur.db`.

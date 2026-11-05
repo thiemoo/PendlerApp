@@ -20,5 +20,5 @@ dependencies {
 }
 
 application {
-    mainClass.set("de.pendler.desktop.Launcher")
+    mainClass.set("de.pendler.desktop.PendlerApp")
 }
