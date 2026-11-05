@@ -10,6 +10,16 @@ Version 1: Tankbelege, Deutschland-Ticket, Fahrten, Auswertung.
 ```
 
 In IntelliJ: Ordner als Gradle-Projekt öffnen, dann `de.pendler.desktop.PendlerApp` starten.
+
+Als Windows-Programm (mit eingebautem Java, kein IntelliJ nötig):
+
+```bash
+./gradlew :desktop:installExe
+```
+
+Das installiert `Fahrtkosten-Tracker.exe` nach `%LOCALAPPDATA%\Programs\Fahrtkosten-Tracker`.
+Nach Code-Änderungen einfach erneut ausführen – eine Desktop-Verknüpfung dorthin bleibt gültig
+(die App vorher schließen).
 Tests: `./gradlew test`
 
 Die Daten liegen in `~/.pendlerapp/pendler.db` (SQLite). Andere Datei: JVM-Option `-Dpendler.db=pfad/zur.db`.

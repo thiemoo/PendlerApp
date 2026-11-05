@@ -22,3 +22,46 @@ dependencies {
 application {
     mainClass.set("de.pendler.desktop.PendlerApp")
 }
+
+// ---------- Windows-Programm (.exe) ----------
+// ./gradlew :desktop:installExe  baut die .exe (mit eingebautem Java) und kopiert sie nach
+// %LOCALAPPDATA%\Programs\Fahrtkosten-Tracker. Die Desktop-Verknüpfung zeigt dorthin
+// und bleibt nach einem erneuten installExe gültig.
+
+val appName = "Fahrtkosten-Tracker"
+val jpackageDir = layout.buildDirectory.dir("jpackage")
+
+val packageExe = tasks.register<Exec>("packageExe") {
+    group = "distribution"
+    description = "Baut $appName.exe als App-Image mit jpackage."
+    dependsOn(tasks.installDist)
+
+    val jdk = javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(21)) }
+        .get().metadata.installationPath
+    val libDir = layout.buildDirectory.dir("install/desktop/lib").get().asFile
+    val outDir = jpackageDir.get().asFile
+
+    inputs.dir(libDir)
+    outputs.dir(outDir)
+    doFirst { delete(outDir) }
+
+    executable = jdk.file("bin/jpackage.exe").asFile.absolutePath
+    args(
+        "--type", "app-image",
+        "--name", appName,
+        "--input", libDir.absolutePath,
+        "--main-jar", "desktop.jar",
+        "--main-class", application.mainClass.get(),
+        "--dest", outDir.absolutePath,
+        "--vendor", "Thiemo",
+        "--description", "Was Pendeln mit Auto und Zug pro Monat kostet",
+    )
+}
+
+tasks.register<Sync>("installExe") {
+    group = "distribution"
+    description = "Installiert $appName nach %LOCALAPPDATA%\\Programs\\$appName."
+    dependsOn(packageExe)
+    from(jpackageDir.map { it.dir(appName) })
+    into(File(System.getenv("LOCALAPPDATA") ?: System.getProperty("user.home"), "Programs/$appName"))
+}
