@@ -1,0 +1,122 @@
+package de.pendler.desktop.view;
+
+import de.pendler.core.calc.Kostenrechner;
+import de.pendler.core.calc.Monatsauswertung;
+import de.pendler.core.repo.PendlerRepository;
+import javafx.scene.Node;
+import javafx.scene.chart.BarChart;
+import javafx.scene.chart.CategoryAxis;
+import javafx.scene.chart.NumberAxis;
+import javafx.scene.chart.XYChart;
+import javafx.scene.control.Label;
+import javafx.scene.control.TableView;
+import javafx.scene.layout.FlowPane;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.VBox;
+
+import java.time.YearMonth;
+import java.util.List;
+import java.util.OptionalDouble;
+
+/** Monatsdiagramm, €/km je Verkehrsmittel und Vergleich mit „nur Auto“ / „nur Zug“. */
+public final class AuswertungAnsicht implements Ansicht {
+
+    private static final int MONATE_IM_DIAGRAMM = 12;
+
+    private final PendlerRepository repo;
+    private final VBox wurzel = Ui.seite();
+    private final Label hinweis = Ui.hinweis("");
+    private final Label autoProKm = new Label();
+    private final Label verbrauch = new Label();
+    private final Label zugProKm = new Label();
+    private final Label zugProKmDetail = new Label();
+    private final BarChart<String, Number> diagramm;
+    private final TableView<Monatsauswertung> tabelle = Ui.tabelle();
+
+    public AuswertungAnsicht(PendlerRepository repo) {
+        this.repo = repo;
+
+        FlowPane karten = new FlowPane(12, 12,
+                karte("Autokosten pro km", autoProKm, new Label("Sprit, alle Belege")),
+                karte("Verbrauch", verbrauch, new Label("Volltank-Methode")),
+                karte("Zug pro km (dieser Monat)", zugProKm, zugProKmDetail));
+
+        CategoryAxis x = new CategoryAxis();
+        NumberAxis y = new NumberAxis();
+        y.setLabel("€ pro Monat");
+        diagramm = new BarChart<>(x, y);
+        diagramm.setAnimated(false);
+        diagramm.setCategoryGap(18);
+        diagramm.setBarGap(2);
+        diagramm.setPrefHeight(300);
+        diagramm.setMinHeight(240);
+
+        tabelle.getColumns().add(Ui.spalte("Monat", m -> Ui.MONAT_KURZ.format(m.monat())));
+        tabelle.getColumns().add(Ui.spalte("Auto-km", m -> Ui.km(m.autoKm())));
+        tabelle.getColumns().add(Ui.spalte("Zug-km", m -> Ui.km(m.zugKm())));
+        tabelle.getColumns().add(Ui.spalte("Auto", m -> autoBetrag(m, m.autokosten(), m.autoKm())));
+        tabelle.getColumns().add(Ui.spalte("Ticket", m -> Ui.euro(m.ticketpreis())));
+        tabelle.getColumns().add(Ui.spalte("Tatsächlich", m -> autoBetrag(m, m.gesamtkosten(), m.autoKm())));
+        tabelle.getColumns().add(Ui.spalte("Nur Auto", m -> autoBetrag(m, m.nurAuto(), m.gesamtKm())));
+        tabelle.getColumns().add(Ui.spalte("Nur Zug", m -> Ui.euro(m.nurZug())));
+        tabelle.getColumns().add(Ui.spalte("Zug €/km", m -> Ui.euroProKm(m.zugkostenProKm())));
+        tabelle.setMinHeight(160);
+        VBox.setVgrow(tabelle, Priority.ALWAYS);
+
+        wurzel.getChildren().addAll(Ui.ueberschrift("Auswertung"), hinweis, karten, diagramm, tabelle);
+    }
+
+    /** Beträge mit Autoanteil sind ohne Autokosten pro km nicht aussagekräftig. */
+    private static String autoBetrag(Monatsauswertung m, double betrag, double autoKmImBetrag) {
+        if (!m.autokostenBekannt() && autoKmImBetrag > 0) return "–";
+        return Ui.euro(betrag);
+    }
+
+    private static VBox karte(String titel, Label wert, Label detail) {
+        Label t = new Label(titel);
+        t.getStyleClass().add("karte-titel");
+        wert.getStyleClass().add("karte-wert");
+        detail.getStyleClass().add("hinweis");
+        VBox box = new VBox(t, wert, detail);
+        box.getStyleClass().add("karte");
+        return box;
+    }
+
+    @Override
+    public Node knoten() {
+        return wurzel;
+    }
+
+    @Override
+    public void aktualisieren() {
+        Kostenrechner r = new Kostenrechner(repo.alleTankbelege(), repo.alleFahrten(), repo.alleTicketpreise());
+        OptionalDouble proKm = r.autokostenProKm();
+        OptionalDouble lPro100 = r.verbrauchLiterPro100Km();
+        autoProKm.setText(proKm.isPresent() ? Ui.euroProKm(proKm.getAsDouble()) : "–");
+        verbrauch.setText(lPro100.isPresent() ? Ui.zahl(lPro100.getAsDouble(), 1) + " l/100 km" : "–");
+        hinweis.setText(proKm.isPresent() ? ""
+                : "Für Autokosten pro km braucht es mindestens zwei Tankbelege mit unterschiedlichem km-Stand.");
+
+        Monatsauswertung aktuell = r.auswerten(YearMonth.now());
+        zugProKm.setText(Ui.euroProKm(aktuell.zugkostenProKm()));
+        zugProKmDetail.setText(aktuell.zugFahrten() == 0 ? "Noch keine Zugfahrt" : Ui.euro(aktuell.ticketpreis()) + " / " + Ui.km(aktuell.zugKm()));
+
+        List<Monatsauswertung> monate = r.alleMonate(YearMonth.now());
+        tabelle.getItems().setAll(monate.reversed());
+
+        XYChart.Series<String, Number> ist = new XYChart.Series<>();
+        ist.setName("Tatsächlich");
+        XYChart.Series<String, Number> nurAuto = new XYChart.Series<>();
+        nurAuto.setName("Nur Auto");
+        XYChart.Series<String, Number> nurZug = new XYChart.Series<>();
+        nurZug.setName("Nur Zug");
+        List<Monatsauswertung> imDiagramm = monate.subList(Math.max(0, monate.size() - MONATE_IM_DIAGRAMM), monate.size());
+        for (Monatsauswertung m : imDiagramm) {
+            String kategorie = Ui.MONAT_KURZ.format(m.monat());
+            ist.getData().add(new XYChart.Data<>(kategorie, m.gesamtkosten()));
+            nurAuto.getData().add(new XYChart.Data<>(kategorie, m.nurAuto()));
+            nurZug.getData().add(new XYChart.Data<>(kategorie, m.nurZug()));
+        }
+        diagramm.getData().setAll(List.of(ist, nurAuto, nurZug));
+    }
+}

@@ -1,0 +1,32 @@
+# Fahrtkosten-Tracker
+
+Was kostet Pendeln im Monat wirklich, wenn man mal Auto, mal Zug fährt?
+Version 1: Tankbelege, Deutschland-Ticket, Fahrten, Auswertung.
+
+## Starten
+
+```bash
+./gradlew :desktop:run
+```
+
+In IntelliJ: Ordner als Gradle-Projekt öffnen, dann `de.pendler.desktop.Launcher` starten.
+Tests: `./gradlew test`
+
+Die Daten liegen in `~/.pendlerapp/pendler.db` (SQLite). Andere Datei: JVM-Option `-Dpendler.db=pfad/zur.db`.
+
+## Module
+
+| Modul     | Inhalt                                                                                   |
+|-----------|------------------------------------------------------------------------------------------|
+| `core`    | Modelle, `Kostenrechner`, `PendlerRepository` (Interface). Reines Java 17, keine Abhängigkeiten – später für Android. |
+| `desktop` | JavaFX-Oberfläche (5 Screens), `SqliteRepository` über sqlite-jdbc.                      |
+
+## Rechenregeln
+
+- **Volltank-Methode:** Belege nach km-Stand sortiert. Δ km = letzter − erster km-Stand.
+  Liter und Beträge zählen **ab dem zweiten Beleg** (der Sprit vom ersten Beleg wurde vor dem ersten km-Stand verfahren).
+  Unter zwei Belegen sind Verbrauch und €/km unbekannt (Anzeige „–“).
+- **Autokosten pro km** = Summe Tankbelege / Δ km — Durchschnitt über alle Belege.
+- **Ticket** zählt jeden Monat voll mit dem Preis, der in dem Monat galt (jüngster Eintrag mit Gültig-ab ≤ Monatsende).
+- **Monatskosten** = Auto-km × €/km + Ticketpreis. **Nur Auto** = alle km × €/km. **Nur Zug** = Ticketpreis.
+- Auto-Fixkosten werden schon gespeichert, fließen aber erst in Version 2 in die Auswertung ein.
