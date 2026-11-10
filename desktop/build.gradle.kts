@@ -14,6 +14,7 @@ val javafxPlatform = when {
 dependencies {
     implementation(project(":core"))
     implementation("org.xerial:sqlite-jdbc:3.46.1.3")
+    implementation("com.fasterxml.jackson.core:jackson-databind:2.17.2")
     listOf("base", "graphics", "controls").forEach {
         implementation("org.openjfx:javafx-$it:$javafxVersion:$javafxPlatform")
     }

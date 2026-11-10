@@ -2,6 +2,8 @@ package de.pendler.desktop.db;
 
 import de.pendler.core.model.Einstellungen;
 import de.pendler.core.model.Fahrt;
+import de.pendler.core.model.Ort;
+import de.pendler.core.route.Koordinate;
 import de.pendler.core.model.Tankbeleg;
 import de.pendler.core.model.Ticketpreis;
 import de.pendler.core.model.Verkehrsmittel;
@@ -79,6 +81,13 @@ public final class SqliteRepository implements PendlerRepository, AutoCloseable 
                 }
             }
             st.executeUpdate("INSERT OR IGNORE INTO einstellung (id, standardstrecke_km, fixkosten_auto_eur_monat) VALUES (1, 0, 0)");
+            st.executeUpdate("""
+                    CREATE TABLE IF NOT EXISTS ort (
+                        id      INTEGER PRIMARY KEY AUTOINCREMENT,
+                        name    TEXT NOT NULL UNIQUE COLLATE NOCASE,
+                        adresse TEXT NOT NULL,
+                        lat     REAL NOT NULL,
+                        lon     REAL NOT NULL)""");
         }
     }
 
@@ -184,6 +193,35 @@ public final class SqliteRepository implements PendlerRepository, AutoCloseable 
         aendern("UPDATE einstellung SET standardstrecke_km = ?, fixkosten_auto_eur_monat = ?, verbrauch_bordcomputer = ?, "
                         + "spritpreis_eur_liter = ? WHERE id = 1",
                 e.standardstreckeKm(), e.fixkostenAutoEurMonat(), e.verbrauchBordcomputerL100(), e.spritpreisEurProLiter());
+    }
+
+    // ---------- Orte ----------
+
+    @Override
+    public List<Ort> alleOrte() {
+        return abfrage("SELECT id, name, adresse, lat, lon FROM ort ORDER BY name COLLATE NOCASE",
+                rs -> new Ort(rs.getLong(1), rs.getString(2), rs.getString(3), new Koordinate(rs.getDouble(4), rs.getDouble(5))));
+    }
+
+    @Override
+    public Ort speichere(Ort o) {
+        Long id = o.id();
+        if (id == null) {
+            // Gleicher Name schon vorhanden? Dann diesen Ort überschreiben statt einen zweiten anzulegen.
+            id = alleOrte().stream().filter(v -> v.name().equalsIgnoreCase(o.name())).map(Ort::id).findFirst().orElse(null);
+        }
+        if (id == null) {
+            return o.withId(einfuegen("INSERT INTO ort (name, adresse, lat, lon) VALUES (?, ?, ?, ?)",
+                    o.name(), o.adresse(), o.koordinate().lat(), o.koordinate().lon()));
+        }
+        aendern("UPDATE ort SET name = ?, adresse = ?, lat = ?, lon = ? WHERE id = ?",
+                o.name(), o.adresse(), o.koordinate().lat(), o.koordinate().lon(), id);
+        return o.withId(id);
+    }
+
+    @Override
+    public void loescheOrt(long id) {
+        aendern("DELETE FROM ort WHERE id = ?", id);
     }
 
     @Override

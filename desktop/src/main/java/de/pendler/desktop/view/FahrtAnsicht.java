@@ -3,6 +3,8 @@ package de.pendler.desktop.view;
 import de.pendler.core.model.Fahrt;
 import de.pendler.core.model.Verkehrsmittel;
 import de.pendler.core.repo.PendlerRepository;
+import de.pendler.core.route.Routendienst;
+import de.pendler.desktop.route.OsmRoutendienst;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
@@ -12,6 +14,7 @@ import javafx.scene.control.RadioButton;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
 import javafx.scene.control.ToggleGroup;
+import javafx.scene.control.Tooltip;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
@@ -38,6 +41,8 @@ public final class FahrtAnsicht implements Ansicht {
     private final Button loeschen = new Button("Löschen");
     private final TableView<Fahrt> tabelle = Ui.tabelle();
     private Long bearbeiteId;
+    /** Eine Instanz für die ganze App, damit Wartezeit und Cache der Ortssuche geteilt werden. */
+    private final Routendienst routendienst = new OsmRoutendienst();
 
     public FahrtAnsicht(PendlerRepository repo) {
         this.repo = repo;
@@ -55,11 +60,15 @@ public final class FahrtAnsicht implements Ansicht {
         form.addRow(0, new Label("Datum"), datum);
         form.addRow(1, new Label("Verkehrsmittel"), new HBox(16, auto, zug));
         Label kmLabel = new Label("Strecke (km)");
-        form.addRow(2, kmLabel, km);
+        Button route = new Button("Route berechnen …");
+        route.setTooltip(new Tooltip("km aus Stationen berechnen, z. B. Zuhause → Tankstelle → Hochschule → Zuhause"));
+        route.setOnAction(e -> routeBerechnen());
+        HBox kmZeile = new HBox(8, km, route);
+        form.addRow(2, kmLabel, kmZeile);
         // Zugfahrten brauchen keine km: Feld nur bei Auto zeigen
         mittel.selectedToggleProperty().addListener((o, alt, gewaehlt) -> {
             boolean istAuto = gewaehlt == auto;
-            for (Node n : List.of(kmLabel, km)) {
+            for (Node n : List.of(kmLabel, kmZeile)) {
                 n.setVisible(istAuto);
                 n.setManaged(istAuto);
             }
@@ -110,6 +119,16 @@ public final class FahrtAnsicht implements Ansicht {
         } catch (RuntimeException ex) {
             Ui.fehler(ex);
         }
+    }
+
+    private void routeBerechnen() {
+        RoutenDialog.zeigen(wurzel.getScene().getWindow(), repo, routendienst).ifPresent(r -> {
+            km.setText(Ui.zahl(r.km(), 1));
+            // Route als Notiz übernehmen, aber nichts überschreiben, was schon drinsteht
+            if (notiz.getEditor().getText() == null || notiz.getEditor().getText().isBlank()) {
+                notiz.getEditor().setText(r.beschreibung());
+            }
+        });
     }
 
     private void loeschen() {

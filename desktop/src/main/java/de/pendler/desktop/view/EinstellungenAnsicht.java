@@ -1,6 +1,7 @@
 package de.pendler.desktop.view;
 
 import de.pendler.core.model.Einstellungen;
+import de.pendler.core.model.Ort;
 import de.pendler.core.model.Ticketpreis;
 import de.pendler.core.repo.PendlerRepository;
 import javafx.scene.Node;
@@ -35,6 +36,8 @@ public final class EinstellungenAnsicht implements Ansicht {
     private final TextField bordcomputer = new TextField();
     private final TextField spritpreis = new TextField();
     private final Label gespeichert = Ui.hinweis("");
+    private final TableView<Ort> orte = Ui.tabelle();
+    private final Button ortLoeschen = new Button("Ort löschen");
 
     public EinstellungenAnsicht(PendlerRepository repo) {
         this.repo = repo;
@@ -83,6 +86,24 @@ public final class EinstellungenAnsicht implements Ansicht {
         Label allgemeinTitel = new Label("Allgemein");
         allgemeinTitel.getStyleClass().add("abschnitt");
 
+        // --- Gespeicherte Orte (Routenrechner) ---
+        Label orteTitel = new Label("Gespeicherte Orte");
+        orteTitel.getStyleClass().add("abschnitt");
+        orte.getColumns().add(Ui.spalte("Name", Ort::name));
+        orte.getColumns().add(Ui.spalte("Adresse", Ort::adresse));
+        orte.setPlaceholder(new Label("Noch keine Orte – im Routenrechner mit ★ speichern"));
+        orte.setPrefHeight(160);
+        orte.getSelectionModel().selectedItemProperty().addListener((o, a, n) -> ortLoeschen.setDisable(n == null));
+        ortLoeschen.getStyleClass().add("gefahr");
+        ortLoeschen.setDisable(true);
+        ortLoeschen.setOnAction(e -> {
+            Ort o = orte.getSelectionModel().getSelectedItem();
+            if (o != null && Ui.bestaetigen("Ort „" + o.name() + "“ löschen?")) {
+                repo.loescheOrt(o.id());
+                aktualisieren();
+            }
+        });
+
         VBox seite = Ui.seite();
         seite.getChildren().addAll(
                 Ui.ueberschrift("Einstellungen"),
@@ -90,7 +111,10 @@ public final class EinstellungenAnsicht implements Ansicht {
                 Ui.hinweis("Das Ticket zählt jeden Monat voll. Für jeden Monat gilt der Preis, der damals gültig war – "
                         + "bei Preisänderung einfach einen neuen Eintrag mit neuem Gültig-ab-Datum anlegen."),
                 preisForm, preise,
-                allgemeinTitel, allgemein);
+                allgemeinTitel, allgemein,
+                orteTitel,
+                Ui.hinweis("Orte für den Routenrechner auf dem Fahrt-Screen. Neue Orte speicherst du dort mit ★."),
+                orte, ortLoeschen);
         wurzel = new ScrollPane(seite);
         wurzel.setFitToWidth(true);
         preisLeeren();
@@ -151,6 +175,7 @@ public final class EinstellungenAnsicht implements Ansicht {
     @Override
     public void aktualisieren() {
         preise.getItems().setAll(repo.alleTicketpreise());
+        orte.getItems().setAll(repo.alleOrte());
         Einstellungen e = repo.ladeEinstellungen();
         standardstrecke.setText(e.standardstreckeKm() > 0 ? Ui.zahl(e.standardstreckeKm(), 1) : "");
         fixkosten.setText(Ui.zahl(e.fixkostenAutoEurMonat(), 2));

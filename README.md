@@ -31,6 +31,15 @@ Die Daten liegen in `~/.pendlerapp/pendler.db` (SQLite). Andere Datei: JVM-Optio
 | `core`    | Modelle, `Kostenrechner`, `PendlerRepository` (Interface). Reines Java 17, keine Abhängigkeiten – später für Android. |
 | `desktop` | JavaFX-Oberfläche (5 Screens), `SqliteRepository` über sqlite-jdbc.                      |
 
+## Routenrechner
+
+Auf dem Fahrt-Screen berechnet „Route berechnen …“ die gefahrenen km aus mehreren Stationen
+(z. B. Zuhause → Shell → Rewe → Hochschule → Zuhause). Genutzt wird OpenStreetMap ohne Konto:
+Ortssuche über [Nominatim](https://nominatim.org/), Strecke über den [OSRM](https://project-osrm.org/)-Demoserver.
+Nominatim erlaubt höchstens eine Anfrage pro Sekunde; die App wartet entsprechend und merkt sich Suchergebnisse.
+Häufige Orte lassen sich mit ★ speichern (Verwaltung in den Einstellungen).
+Die eingegebenen Stationen werden an diese Dienste geschickt, alle anderen Daten bleiben lokal.
+
 ## Rechenregeln
 
 - **Verbrauch und €/km:** Belege nach km-Stand sortiert, jeder Beleg ist „voll“ oder „teil“ getankt.

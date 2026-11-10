@@ -2,6 +2,8 @@ package de.pendler.desktop.db;
 
 import de.pendler.core.model.Einstellungen;
 import de.pendler.core.model.Fahrt;
+import de.pendler.core.model.Ort;
+import de.pendler.core.route.Koordinate;
 import de.pendler.core.model.Tankbeleg;
 import de.pendler.core.model.Ticketpreis;
 import de.pendler.core.model.Verkehrsmittel;
@@ -73,6 +75,24 @@ class SqliteRepositoryTest {
             assertEquals("", repo.alleFahrten().get(0).notiz(), "alte Fahrten haben eine leere Notiz");
             repo.speichere(new Fahrt(null, LocalDate.of(2026, 11, 2), Verkehrsmittel.AUTO, 40, "Kinder bringen"));
             assertEquals("Kinder bringen", repo.alleFahrten().get(0).notiz());
+        }
+    }
+
+    @Test
+    void orteAnlegenUeberschreibenLoeschen() {
+        try (var repo = new SqliteRepository(tmp.resolve("orte.db"))) {
+            Ort zuhause = repo.speichere(new Ort(null, "Zuhause", "Musterweg 1", new Koordinate(48.1, 11.5)));
+            repo.speichere(new Ort(null, "Hochschule", "Campus 2", new Koordinate(48.2, 11.6)));
+            assertEquals(List.of("Hochschule", "Zuhause"), repo.alleOrte().stream().map(Ort::name).toList());
+
+            // Gleicher Name in anderer Schreibweise überschreibt statt zu verdoppeln
+            Ort neu = repo.speichere(new Ort(null, "zuhause", "Neuer Weg 3", new Koordinate(48.3, 11.7)));
+            assertEquals(zuhause.id(), neu.id());
+            assertEquals(2, repo.alleOrte().size());
+            assertEquals("Neuer Weg 3", repo.alleOrte().get(1).adresse());
+
+            repo.loescheOrt(zuhause.id());
+            assertEquals(List.of("Hochschule"), repo.alleOrte().stream().map(Ort::name).toList());
         }
     }
 

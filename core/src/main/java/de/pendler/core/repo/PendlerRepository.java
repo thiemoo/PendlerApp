@@ -2,6 +2,7 @@ package de.pendler.core.repo;
 
 import de.pendler.core.model.Einstellungen;
 import de.pendler.core.model.Fahrt;
+import de.pendler.core.model.Ort;
 import de.pendler.core.model.Tankbeleg;
 import de.pendler.core.model.Ticketpreis;
 
@@ -35,4 +36,12 @@ public interface PendlerRepository {
     Einstellungen ladeEinstellungen();
 
     void speichere(Einstellungen einstellungen);
+
+    /** Lieblingsorte für den Routenrechner, nach Name sortiert. */
+    List<Ort> alleOrte();
+
+    /** Neu anlegen oder aktualisieren; ein Ort mit gleichem Namen (ohne Groß-/Kleinschreibung) wird überschrieben. */
+    Ort speichere(Ort ort);
+
+    void loescheOrt(long id);
 }
