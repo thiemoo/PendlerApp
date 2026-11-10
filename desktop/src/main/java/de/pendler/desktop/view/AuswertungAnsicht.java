@@ -63,10 +63,24 @@ public final class AuswertungAnsicht implements Ansicht {
         tabelle.getColumns().add(Ui.spalte("Nur Auto", m -> autoBetrag(m, m.nurAuto(), m.gesamtFahrten())));
         tabelle.getColumns().add(Ui.spalte("Nur Zug", m -> Ui.euro(m.nurZug())));
         tabelle.getColumns().add(Ui.spalte("Ticket/Fahrt", m -> Double.isNaN(m.ticketProZugfahrt()) ? "–" : Ui.euro(m.ticketProZugfahrt())));
+        tabelle.getColumns().add(Ui.spalte("Privat", AuswertungAnsicht::privatText));
         tabelle.setMinHeight(160);
         VBox.setVgrow(tabelle, Priority.ALWAYS);
 
         wurzel.getChildren().addAll(Ui.ueberschrift("Auswertung"), hinweis, karten, diagramm, tabelle);
+    }
+
+    /** Privatfahrten des Monats, z. B. „2× Zug · 1× Auto (3,20 €)“ – nicht in den Pendelkosten enthalten. */
+    private static String privatText(Monatsauswertung m) {
+        if (m.privatFahrten() == 0) return "–";
+        StringBuilder s = new StringBuilder();
+        if (m.privatZugFahrten() > 0) s.append(m.privatZugFahrten()).append("× Zug");
+        if (m.privatAutoFahrten() > 0) {
+            if (!s.isEmpty()) s.append(" · ");
+            s.append(m.privatAutoFahrten()).append("× Auto");
+            if (m.autokostenBekannt()) s.append(" (").append(Ui.euro(m.privatAutokosten())).append(")");
+        }
+        return s.toString();
     }
 
     /** Beträge mit Autoanteil sind ohne Autokosten pro km nicht aussagekräftig. */
@@ -113,19 +127,24 @@ public final class AuswertungAnsicht implements Ansicht {
             hinweis.setText("Bitte in den Einstellungen die Standardstrecke eintragen – "
                     + "sonst zählen Zugfahrten bei „nur Auto“ mit 0 km.");
         } else {
-            hinweis.setText("„Nur Auto“ rechnet jede Zugfahrt mit der Standardstrecke (" + Ui.km(standardstrecke) + ").");
+            hinweis.setText("Nur Pendelfahrten, Privatfahrten stehen extra. „Nur Auto“ rechnet jede Zugfahrt mit der Standardstrecke ("
+                    + Ui.km(standardstrecke) + ")" + (einstellungen.ticketLaeuftSowieso()
+                    ? " und enthält das Ticket, weil es sowieso läuft."
+                    : " und ohne Ticket, weil es kündbar ist.")
+                    + " Jeder Monat nutzt den Spritpreis, der damals galt.");
         }
 
         Monatsauswertung aktuell = r.auswerten(YearMonth.now());
+        String mitAuto = Double.isNaN(aktuell.autokostenProPendelfahrt()) ? ""
+                : " · mit Auto " + Ui.euro(aktuell.autokostenProPendelfahrt());
+        String lohntAb = aktuell.zugfahrtenBisTicketSichLohnt().isPresent()
+                ? " · lohnt sich ab " + aktuell.zugfahrtenBisTicketSichLohnt().getAsInt() + " Fahrten" : "";
         if (aktuell.zugFahrten() == 0) {
             ticketProFahrt.setText("–");
-            ticketProFahrtDetail.setText("Noch keine Zugfahrt");
+            ticketProFahrtDetail.setText("Noch keine Pendel-Zugfahrt" + lohntAb);
         } else {
             ticketProFahrt.setText(Ui.euro(aktuell.ticketProZugfahrt()));
-            String mitAuto = proKm.isPresent() && standardstrecke > 0
-                    ? " · mit Auto " + Ui.euro(standardstrecke * proKm.getAsDouble())
-                    : "";
-            ticketProFahrtDetail.setText(Ui.euro(aktuell.ticketpreis()) + " / " + aktuell.zugFahrten() + " Fahrten" + mitAuto);
+            ticketProFahrtDetail.setText(Ui.euro(aktuell.ticketpreis()) + " / " + aktuell.zugFahrten() + " Fahrten" + mitAuto + lohntAb);
         }
 
         List<Monatsauswertung> monate = r.alleMonate(YearMonth.now());

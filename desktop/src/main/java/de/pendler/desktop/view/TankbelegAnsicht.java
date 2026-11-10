@@ -1,5 +1,6 @@
 package de.pendler.desktop.view;
 
+import de.pendler.core.calc.KmStandPruefung;
 import de.pendler.core.model.Tankbeleg;
 import de.pendler.core.repo.PendlerRepository;
 import javafx.scene.Node;
@@ -79,6 +80,13 @@ public final class TankbelegAnsicht implements Ansicht {
             Tankbeleg b = new Tankbeleg(bearbeiteId, Ui.datumLesen(datum),
                     Ui.zahlLesen(betrag, "Betrag"), Ui.zahlLesen(liter, "Liter"), Ui.ganzzahlLesen(kmStand, "km-Stand"),
                     vollgetankt.isSelected());
+            // Tippfehler beim km-Stand verderben die ganze Verbrauchsrechnung – lieber einmal nachfragen
+            var warnung = KmStandPruefung.pruefe(b, repo.alleTankbelege());
+            if (warnung.isPresent() && !Ui.bestaetigen(warnung.get() + "\n\nTippfehler? Mit „Nein“ kannst du ihn korrigieren.\n"
+                    + "Trotzdem so speichern?")) {
+                kmStand.requestFocus();
+                return;
+            }
             repo.speichere(b);
             leeren();
             vollgetankt.setSelected(b.vollgetankt()); // nächster Beleg: zuletzt gewählte Füllung

@@ -6,6 +6,7 @@ import de.pendler.core.model.Ticketpreis;
 import de.pendler.core.repo.PendlerRepository;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
+import javafx.scene.control.CheckBox;
 import javafx.scene.control.DatePicker;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
@@ -36,6 +37,8 @@ public final class EinstellungenAnsicht implements Ansicht {
     private final TextField bordcomputer = new TextField();
     private final TextField spritpreis = new TextField();
     private final Label gespeichert = Ui.hinweis("");
+    private final CheckBox ticketSowieso = new CheckBox("Ticket läuft sowieso (z. B. Semesterticket, nicht kündbar)");
+    private boolean laedt;
     private final TableView<Ort> orte = Ui.tabelle();
     private final Button ortLoeschen = new Button("Ort löschen");
 
@@ -50,6 +53,15 @@ public final class EinstellungenAnsicht implements Ansicht {
         preisSpeichern.getStyleClass().add("primaer");
         preisLoeschen.getStyleClass().add("gefahr");
         preisForm.add(new HBox(8, preisSpeichern, preisNeu, preisLoeschen), 1, 2);
+        ticketSowieso.selectedProperty().addListener((o, a, an) -> {
+            if (laedt) return;
+            repo.speichere(repo.ladeEinstellungen().mitTicketLaeuftSowieso(an));
+        });
+        preisForm.add(ticketSowieso, 1, 3);
+        preisForm.add(Ui.formularHinweis("Anhaken, wenn du das Ticket nicht kündigen kannst, z. B. als Semesterticket. "
+                + "Dann kostet es auch bei „nur Auto“, und jede Autofahrt sind reine Mehrkosten. "
+                + "Ohne Haken zeigt die App, ab wie vielen Zugfahrten sich das Ticket lohnt. "
+                + "Gekündigt? Einen Preis von 0 € ab dem Kündigungsdatum eintragen."), 1, 4);
 
         preise.getColumns().add(Ui.spalte("Gültig ab", p -> Ui.datum(p.gueltigAb())));
         preise.getColumns().add(Ui.spalte("Preis pro Monat", p -> Ui.euro(p.preisEur())));
@@ -160,7 +172,8 @@ public final class EinstellungenAnsicht implements Ansicht {
             repo.speichere(new Einstellungen(Ui.zahlLesen(standardstrecke, "Standardstrecke"),
                     Ui.optionaleZahlLesen(fixkosten, "Fixkosten"),
                     Ui.optionaleZahlLesen(bordcomputer, "Verbrauch laut Bordcomputer"),
-                    Ui.optionaleZahlLesen(spritpreis, "Spritpreis")));
+                    Ui.optionaleZahlLesen(spritpreis, "Spritpreis"),
+                    ticketSowieso.isSelected()));
             gespeichert.setText("Gespeichert ✓");
         } catch (RuntimeException ex) {
             Ui.fehler(ex);
@@ -181,6 +194,9 @@ public final class EinstellungenAnsicht implements Ansicht {
         fixkosten.setText(Ui.zahl(e.fixkostenAutoEurMonat(), 2));
         bordcomputer.setText(e.verbrauchBordcomputerL100() > 0 ? Ui.zahl(e.verbrauchBordcomputerL100(), 1) : "");
         spritpreis.setText(e.spritpreisEurProLiter() > 0 ? Ui.zahl(e.spritpreisEurProLiter(), 3) : "");
+        laedt = true;
+        ticketSowieso.setSelected(e.ticketLaeuftSowieso());
+        laedt = false;
         gespeichert.setText("");
     }
 }

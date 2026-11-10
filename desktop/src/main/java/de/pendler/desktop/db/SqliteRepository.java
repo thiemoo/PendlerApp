@@ -57,9 +57,13 @@ public final class SqliteRepository implements PendlerRepository, AutoCloseable 
                         datum          TEXT NOT NULL,
                         verkehrsmittel TEXT NOT NULL CHECK (verkehrsmittel IN ('AUTO', 'ZUG')),
                         km             REAL NOT NULL,
-                        notiz          TEXT NOT NULL DEFAULT '')""");
+                        notiz          TEXT NOT NULL DEFAULT '',
+                        privat         INTEGER NOT NULL DEFAULT 0)""");
             if (!spalteVorhanden(st, "fahrt", "notiz")) {
                 st.executeUpdate("ALTER TABLE fahrt ADD COLUMN notiz TEXT NOT NULL DEFAULT ''");
+            }
+            if (!spalteVorhanden(st, "fahrt", "privat")) {
+                st.executeUpdate("ALTER TABLE fahrt ADD COLUMN privat INTEGER NOT NULL DEFAULT 0");
             }
             // Zugfahrten haben keine km mehr (früher eingegebene Werte wurden nie sinnvoll genutzt)
             st.executeUpdate("UPDATE fahrt SET km = 0 WHERE verkehrsmittel = 'ZUG' AND km <> 0");
@@ -74,11 +78,15 @@ public final class SqliteRepository implements PendlerRepository, AutoCloseable 
                         standardstrecke_km       REAL NOT NULL,
                         fixkosten_auto_eur_monat REAL NOT NULL,
                         verbrauch_bordcomputer   REAL NOT NULL DEFAULT 0,
-                        spritpreis_eur_liter     REAL NOT NULL DEFAULT 0)""");
+                        spritpreis_eur_liter     REAL NOT NULL DEFAULT 0,
+                        ticket_laeuft_sowieso    INTEGER NOT NULL DEFAULT 0)""");
             for (String spalte : List.of("verbrauch_bordcomputer", "spritpreis_eur_liter")) {
                 if (!spalteVorhanden(st, "einstellung", spalte)) {
                     st.executeUpdate("ALTER TABLE einstellung ADD COLUMN " + spalte + " REAL NOT NULL DEFAULT 0");
                 }
+            }
+            if (!spalteVorhanden(st, "einstellung", "ticket_laeuft_sowieso")) {
+                st.executeUpdate("ALTER TABLE einstellung ADD COLUMN ticket_laeuft_sowieso INTEGER NOT NULL DEFAULT 0");
             }
             st.executeUpdate("INSERT OR IGNORE INTO einstellung (id, standardstrecke_km, fixkosten_auto_eur_monat) VALUES (1, 0, 0)");
             st.executeUpdate("""
@@ -131,20 +139,21 @@ public final class SqliteRepository implements PendlerRepository, AutoCloseable 
 
     @Override
     public List<Fahrt> alleFahrten() {
-        return abfrage("SELECT id, datum, verkehrsmittel, km, notiz FROM fahrt ORDER BY datum DESC, id DESC",
+        return abfrage("SELECT id, datum, verkehrsmittel, km, notiz, privat FROM fahrt ORDER BY datum DESC, id DESC",
                 rs -> new Fahrt(rs.getLong(1), LocalDate.parse(rs.getString(2)), Verkehrsmittel.valueOf(rs.getString(3)),
-                        rs.getDouble(4), rs.getString(5)));
+                        rs.getDouble(4), rs.getString(5), rs.getInt(6) != 0));
     }
 
     @Override
     public Fahrt speichere(Fahrt f) {
+        int privat = f.privat() ? 1 : 0;
         if (f.id() == null) {
-            long id = einfuegen("INSERT INTO fahrt (datum, verkehrsmittel, km, notiz) VALUES (?, ?, ?, ?)",
-                    f.datum().toString(), f.verkehrsmittel().name(), f.km(), f.notiz());
+            long id = einfuegen("INSERT INTO fahrt (datum, verkehrsmittel, km, notiz, privat) VALUES (?, ?, ?, ?, ?)",
+                    f.datum().toString(), f.verkehrsmittel().name(), f.km(), f.notiz(), privat);
             return f.withId(id);
         }
-        aendern("UPDATE fahrt SET datum = ?, verkehrsmittel = ?, km = ?, notiz = ? WHERE id = ?",
-                f.datum().toString(), f.verkehrsmittel().name(), f.km(), f.notiz(), f.id());
+        aendern("UPDATE fahrt SET datum = ?, verkehrsmittel = ?, km = ?, notiz = ?, privat = ? WHERE id = ?",
+                f.datum().toString(), f.verkehrsmittel().name(), f.km(), f.notiz(), privat, f.id());
         return f;
     }
 
@@ -183,16 +192,17 @@ public final class SqliteRepository implements PendlerRepository, AutoCloseable 
     @Override
     public Einstellungen ladeEinstellungen() {
         List<Einstellungen> e = abfrage("SELECT standardstrecke_km, fixkosten_auto_eur_monat, verbrauch_bordcomputer, "
-                        + "spritpreis_eur_liter FROM einstellung WHERE id = 1",
-                rs -> new Einstellungen(rs.getDouble(1), rs.getDouble(2), rs.getDouble(3), rs.getDouble(4)));
+                        + "spritpreis_eur_liter, ticket_laeuft_sowieso FROM einstellung WHERE id = 1",
+                rs -> new Einstellungen(rs.getDouble(1), rs.getDouble(2), rs.getDouble(3), rs.getDouble(4), rs.getInt(5) != 0));
         return e.isEmpty() ? Einstellungen.STANDARD : e.get(0);
     }
 
     @Override
     public void speichere(Einstellungen e) {
         aendern("UPDATE einstellung SET standardstrecke_km = ?, fixkosten_auto_eur_monat = ?, verbrauch_bordcomputer = ?, "
-                        + "spritpreis_eur_liter = ? WHERE id = 1",
-                e.standardstreckeKm(), e.fixkostenAutoEurMonat(), e.verbrauchBordcomputerL100(), e.spritpreisEurProLiter());
+                        + "spritpreis_eur_liter = ?, ticket_laeuft_sowieso = ? WHERE id = 1",
+                e.standardstreckeKm(), e.fixkostenAutoEurMonat(), e.verbrauchBordcomputerL100(), e.spritpreisEurProLiter(),
+                e.ticketLaeuftSowieso() ? 1 : 0);
     }
 
     // ---------- Orte ----------

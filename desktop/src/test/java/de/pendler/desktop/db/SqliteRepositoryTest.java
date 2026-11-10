@@ -43,14 +43,14 @@ class SqliteRepositoryTest {
         Fahrt f;
         Ticketpreis p;
         try (var repo = new SqliteRepository(db)) {
-            f = repo.speichere(new Fahrt(null, LocalDate.of(2026, 11, 4), Verkehrsmittel.ZUG, 42.5, "Hochschule"));
+            f = repo.speichere(new Fahrt(null, LocalDate.of(2026, 11, 4), Verkehrsmittel.ZUG, 42.5, "Ausflug Nürnberg", true));
             p = repo.speichere(new Ticketpreis(null, LocalDate.of(2026, 1, 1), 43));
-            repo.speichere(new Einstellungen(42.5, 120, 6.4, 1.789));
+            repo.speichere(new Einstellungen(42.5, 120, 6.4, 1.789, true));
         }
         try (var repo = new SqliteRepository(db)) {
             assertEquals(List.of(f), repo.alleFahrten());
             assertEquals(List.of(p), repo.alleTicketpreise());
-            assertEquals(new Einstellungen(42.5, 120, 6.4, 1.789), repo.ladeEinstellungen());
+            assertEquals(new Einstellungen(42.5, 120, 6.4, 1.789, true), repo.ladeEinstellungen());
         }
     }
 

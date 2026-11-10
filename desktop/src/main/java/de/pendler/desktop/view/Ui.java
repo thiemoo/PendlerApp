@@ -184,6 +184,8 @@ final class Ui {
         Label l = new Label(text);
         l.getStyleClass().add("hinweis");
         l.setWrapText(true);
+        // Nie auf eine Zeile mit „…“ zusammendrücken, wenn Tabellen darunter den Platz beanspruchen
+        l.setMinHeight(Region.USE_PREF_SIZE);
         return l;
     }
 

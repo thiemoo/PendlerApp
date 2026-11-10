@@ -6,12 +6,15 @@ package de.pendler.core.model;
  * @param standardstreckeKm         übliche Pendelstrecke; bei Zugfahrten die Vergleichsstrecke für „nur Auto“
  * @param fixkostenAutoEurMonat     gespeichert, fließt erst in Version 2 in die Auswertung ein
  * @param verbrauchBordcomputerL100 Startwert laut Bordcomputer, gilt bis es zwei Volltankungen gibt
- * @param spritpreisEurProLiter     Startwert, gilt nur solange noch kein Tankbeleg erfasst ist
+ * @param spritpreisEurProLiter     Startwert für Monate, für die es noch keinen Tankbeleg gibt
+ * @param ticketLaeuftSowieso       Ticket wird unabhängig vom Pendeln bezahlt (z. B. Semesterticket):
+ *                                  dann kostet es auch im Szenario „nur Auto“
  */
 public record Einstellungen(double standardstreckeKm, double fixkostenAutoEurMonat,
-                            double verbrauchBordcomputerL100, double spritpreisEurProLiter) {
+                            double verbrauchBordcomputerL100, double spritpreisEurProLiter,
+                            boolean ticketLaeuftSowieso) {
 
-    public static final Einstellungen STANDARD = new Einstellungen(0, 0, 0, 0);
+    public static final Einstellungen STANDARD = new Einstellungen(0, 0, 0, 0, false);
 
     public Einstellungen {
         if (standardstreckeKm < 0) throw new IllegalArgumentException("Standardstrecke darf nicht negativ sein");
@@ -24,8 +27,19 @@ public record Einstellungen(double standardstreckeKm, double fixkostenAutoEurMon
         }
     }
 
+    /** Ohne Angabe zum Ticket: gilt als kündbar. */
+    public Einstellungen(double standardstreckeKm, double fixkostenAutoEurMonat,
+                         double verbrauchBordcomputerL100, double spritpreisEurProLiter) {
+        this(standardstreckeKm, fixkostenAutoEurMonat, verbrauchBordcomputerL100, spritpreisEurProLiter, false);
+    }
+
     /** Nur die Standardstrecke gesetzt, Rest leer – praktisch für Tests. */
     public static Einstellungen mitStandardstrecke(double km) {
-        return new Einstellungen(km, 0, 0, 0);
+        return new Einstellungen(km, 0, 0, 0, false);
+    }
+
+    public Einstellungen mitTicketLaeuftSowieso(boolean sowieso) {
+        return new Einstellungen(standardstreckeKm, fixkostenAutoEurMonat, verbrauchBordcomputerL100,
+                spritpreisEurProLiter, sowieso);
     }
 }

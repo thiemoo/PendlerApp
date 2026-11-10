@@ -7,6 +7,7 @@ import de.pendler.core.route.Routendienst;
 import de.pendler.desktop.route.OsmRoutendienst;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
+import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.DatePicker;
 import javafx.scene.control.Label;
@@ -36,6 +37,7 @@ public final class FahrtAnsicht implements Ansicht {
     private final RadioButton zug = new RadioButton("Zug");
     private final TextField km = new TextField();
     private final ComboBox<String> notiz = new ComboBox<>();
+    private final CheckBox privat = new CheckBox("Privatfahrt (zählt nicht zum Pendeln)");
     private final Button speichern = new Button("Fahrt speichern");
     private final Button neu = new Button("Neu");
     private final Button loeschen = new Button("Löschen");
@@ -75,14 +77,18 @@ public final class FahrtAnsicht implements Ansicht {
         });
         auto.setSelected(true);
         form.addRow(3, new Label("Notiz"), notiz);
+        privat.setTooltip(new Tooltip("Z. B. Ausflug mit dem Ticket nach Nürnberg oder Kinder bringen – "
+                + "wird getrennt gezeigt und verfälscht den Pendel-Vergleich nicht"));
+        form.add(privat, 1, 4);
         speichern.getStyleClass().add("primaer");
         speichern.setDefaultButton(true);
         loeschen.getStyleClass().add("gefahr");
-        form.add(new HBox(8, speichern, neu, loeschen), 1, 4);
+        form.add(new HBox(8, speichern, neu, loeschen), 1, 5);
 
         tabelle.getColumns().add(Ui.spalte("Datum", f -> Ui.datum(f.datum())));
         tabelle.getColumns().add(Ui.spalte("Verkehrsmittel", f -> f.verkehrsmittel().anzeigename()));
         tabelle.getColumns().add(Ui.spalte("Strecke", f -> f.verkehrsmittel() == Verkehrsmittel.AUTO ? Ui.km(f.km()) : "–"));
+        tabelle.getColumns().add(Ui.spalte("Art", f -> f.privat() ? "Privat" : "Pendeln"));
         tabelle.getColumns().add(Ui.spalte("Notiz", Fahrt::notiz));
         tabelle.getSelectionModel().selectedItemProperty().addListener((o, alt, f) -> {
             if (f != null) bearbeiten(f);
@@ -97,7 +103,8 @@ public final class FahrtAnsicht implements Ansicht {
                 Ui.ueberschrift("Fahrt"),
                 Ui.hinweis("Pro Pendeltag eine Fahrt eintragen. Hin und zurück zählt als eine Fahrt, "
                         + "wenn die Standardstrecke beide Wege enthält. Zugfahrten brauchen keine km – "
-                        + "das Ticket kostet pauschal. Für den Vergleich „nur Auto“ zählt jede Zugfahrt mit der Standardstrecke."),
+                        + "das Ticket kostet pauschal. Für den Vergleich „nur Auto“ zählt jede Zugfahrt mit der Standardstrecke. "
+                        + "Fahrten, die nichts mit dem Pendeln zu tun haben, als „Privatfahrt“ markieren."),
                 form, tabelle);
         leeren();
     }
@@ -109,9 +116,10 @@ public final class FahrtAnsicht implements Ansicht {
             Verkehrsmittel zuletzt = vm;
             // Editierbare ComboBox: getippten Text direkt aus dem Editor lesen (getValue kommt erst nach Enter)
             String text = notiz.getEditor().getText();
+            boolean istPrivat = privat.isSelected();
             repo.speichere(vm == Verkehrsmittel.ZUG
-                    ? Fahrt.zug(bearbeiteId, Ui.datumLesen(datum), text)
-                    : new Fahrt(bearbeiteId, Ui.datumLesen(datum), vm, Ui.zahlLesen(km, "Strecke"), text));
+                    ? Fahrt.zug(bearbeiteId, Ui.datumLesen(datum), text, istPrivat)
+                    : new Fahrt(bearbeiteId, Ui.datumLesen(datum), vm, Ui.zahlLesen(km, "Strecke"), text, istPrivat));
             leeren();
             // Für die nächste Eingabe das zuletzt gewählte Verkehrsmittel behalten
             (zuletzt == Verkehrsmittel.AUTO ? auto : zug).setSelected(true);
@@ -150,6 +158,7 @@ public final class FahrtAnsicht implements Ansicht {
         }
         notiz.setValue(f.notiz());
         notiz.getEditor().setText(f.notiz());
+        privat.setSelected(f.privat());
         speichern.setText("Änderung speichern");
         loeschen.setDisable(false);
     }
@@ -160,6 +169,7 @@ public final class FahrtAnsicht implements Ansicht {
         standardstreckeEintragen();
         notiz.setValue(null);
         notiz.getEditor().clear();
+        privat.setSelected(false); // die meisten Fahrten sind Pendelfahrten
         speichern.setText("Fahrt speichern");
         loeschen.setDisable(true);
         tabelle.getSelectionModel().clearSelection();

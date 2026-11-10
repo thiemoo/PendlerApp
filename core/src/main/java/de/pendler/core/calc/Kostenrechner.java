@@ -16,22 +16,23 @@ import java.util.stream.Stream;
 /**
  * Rechnet aus Belegen, Fahrten und Ticketpreisen die Monatskosten.
  *
- * <p>Verbrauch und Autokosten pro km, in dieser Reihenfolge (siehe {@link Grundlage}):
+ * <p><b>Verbrauch</b> (l/100 km), in dieser Reihenfolge (siehe {@link Grundlage}):
  * <ol>
- *   <li><b>Volltankungen</b>, sobald es zwei gibt: von der ersten bis zur letzten Volltankung (nach km-Stand).
+ *   <li><b>Volltankungen</b>, sobald es zwei gibt: Liter von der ersten bis zur letzten Volltankung (nach km-Stand).
  *       Dann ist der Tank an beiden Enden gleich voll, alles dazwischen Getankte (auch Teilfüllungen)
- *       ist genau der verfahrene Sprit. Belege nach der letzten Volltankung warten auf die nächste.</li>
- *   <li><b>Bordcomputer</b>, wenn in den Einstellungen ein Verbrauch steht: Verbrauch × Spritpreis.
- *       Spritpreis vom neuesten Tankbeleg, ohne Beleg der Startwert aus den Einstellungen.</li>
- *   <li><b>Schätzung</b> sonst: vom ersten bis zum letzten Beleg. Der unbekannte Tankstand macht
- *       höchstens eine Tankfüllung Fehler aus, der mit jedem km kleiner wird.</li>
+ *       ist genau der verfahrene Sprit.</li>
+ *   <li><b>Bordcomputer</b>, wenn in den Einstellungen ein Verbrauch steht.</li>
+ *   <li><b>Schätzung</b> sonst: vom ersten bis zum letzten Beleg (Fehler höchstens eine Tankfüllung).</li>
  * </ol>
- * Liter und Beträge zählen jeweils ab dem Beleg nach dem Startbeleg, denn der Sprit des
- * Startbelegs wurde vor dessen km-Stand verfahren.
+ * Liter zählen jeweils ab dem Beleg nach dem Startbeleg, denn dessen Sprit wurde vorher verfahren.
+ *
+ * <p><b>Autokosten pro km</b> = Verbrauch × Spritpreis <i>des jeweiligen Monats</i>, damit alte Monate
+ * nicht teurer werden, wenn Sprit später teurer wird. Spritpreis eines Monats: Durchschnitt (€/l) der Belege
+ * in diesem Monat, sonst der letzte Beleg davor, sonst der Start-Spritpreis, sonst der erste Beleg danach.
  */
 public final class Kostenrechner {
 
-    /** Woher Verbrauch und Autokosten pro km kommen. */
+    /** Woher der Verbrauch kommt. */
     public enum Grundlage {
         /** Genau: zwischen zwei Volltankungen. */
         VOLLTANKUNGEN,
@@ -44,58 +45,43 @@ public final class Kostenrechner {
     }
 
     /** km zwischen Start- und Endbeleg und der Sprit dazwischen. */
-    private record Basis(int deltaKm, double liter, double euro, boolean exakt) {
+    private record Basis(int deltaKm, double liter, boolean exakt) {
     }
 
-    private final List<Tankbeleg> belege;
+    private final List<Tankbeleg> belegeNachDatum;
     private final List<Fahrt> fahrten;
     private final List<Ticketpreis> preiseNachDatum;
-    private final double standardstreckeKm;
+    private final Einstellungen einstellungen;
     private final Grundlage grundlage;
     private final OptionalDouble verbrauch;
-    private final OptionalDouble proKm;
 
     /**
-     * @param einstellungen Standardstrecke (für Zugfahrten bei „nur Auto“, denn Zugfahrten haben keine km)
-     *                      sowie die Startwerte Bordcomputer-Verbrauch und Spritpreis
+     * @param einstellungen Standardstrecke (für Zugfahrten bei „nur Auto“, denn Zugfahrten haben keine km),
+     *                      Startwerte Bordcomputer-Verbrauch und Spritpreis, ob das Ticket sowieso läuft
      */
     public Kostenrechner(List<Tankbeleg> belege, List<Fahrt> fahrten, List<Ticketpreis> ticketpreise,
                          Einstellungen einstellungen) {
-        this.standardstreckeKm = einstellungen.standardstreckeKm();
-        this.belege = List.copyOf(belege);
+        this.einstellungen = einstellungen;
+        this.belegeNachDatum = belege.stream()
+                .sorted(Comparator.comparing(Tankbeleg::datum).thenComparingInt(Tankbeleg::kmStand)).toList();
         this.fahrten = List.copyOf(fahrten);
         this.preiseNachDatum = ticketpreise.stream().sorted(Comparator.comparing(Ticketpreis::gueltigAb)).toList();
 
         Basis basis = basisBerechnen(belege.stream().sorted(Comparator.comparingInt(Tankbeleg::kmStand)).toList());
         double bordcomputer = einstellungen.verbrauchBordcomputerL100();
-        OptionalDouble literpreis = aktuellerLiterpreis(einstellungen);
-
         if (basis != null && basis.exakt()) {
             grundlage = Grundlage.VOLLTANKUNGEN;
             verbrauch = OptionalDouble.of(basis.liter() / basis.deltaKm() * 100);
-            proKm = OptionalDouble.of(basis.euro() / basis.deltaKm());
         } else if (bordcomputer > 0) {
             grundlage = Grundlage.BORDCOMPUTER;
             verbrauch = OptionalDouble.of(bordcomputer);
-            proKm = literpreis.isPresent() ? OptionalDouble.of(bordcomputer / 100 * literpreis.getAsDouble())
-                    : OptionalDouble.empty();
         } else if (basis != null) {
             grundlage = Grundlage.SCHAETZUNG;
             verbrauch = OptionalDouble.of(basis.liter() / basis.deltaKm() * 100);
-            proKm = OptionalDouble.of(basis.euro() / basis.deltaKm());
         } else {
             grundlage = Grundlage.UNBEKANNT;
             verbrauch = OptionalDouble.empty();
-            proKm = OptionalDouble.empty();
         }
-    }
-
-    /** €/Liter vom neuesten Tankbeleg (nach Datum, dann km-Stand), sonst der Startwert, sonst leer. */
-    private OptionalDouble aktuellerLiterpreis(Einstellungen e) {
-        return belege.stream()
-                .max(Comparator.comparing(Tankbeleg::datum).thenComparingInt(Tankbeleg::kmStand))
-                .map(b -> OptionalDouble.of(b.preisProLiter()))
-                .orElse(e.spritpreisEurProLiter() > 0 ? OptionalDouble.of(e.spritpreisEurProLiter()) : OptionalDouble.empty());
     }
 
     private static Basis basisBerechnen(List<Tankbeleg> b) {
@@ -118,31 +104,63 @@ public final class Kostenrechner {
     }
 
     private static Basis summe(List<Tankbeleg> b, int start, int ende, boolean exakt) {
-        double liter = 0, euro = 0;
-        for (int i = start + 1; i <= ende; i++) {
-            liter += b.get(i).liter();
-            euro += b.get(i).betragEur();
-        }
-        return new Basis(b.get(ende).kmStand() - b.get(start).kmStand(), liter, euro, exakt);
+        double liter = 0;
+        for (int i = start + 1; i <= ende; i++) liter += b.get(i).liter();
+        return new Basis(b.get(ende).kmStand() - b.get(start).kmStand(), liter, exakt);
     }
+
+    // ---------- Verbrauch und Preise ----------
 
     /** Verbrauch in l/100 km, leer wenn unbekannt. */
     public OptionalDouble verbrauchLiterPro100Km() {
         return verbrauch;
     }
 
-    /** Autokosten pro km, leer wenn unbekannt (z. B. Bordcomputer-Wert, aber noch kein Spritpreis). */
-    public OptionalDouble autokostenProKm() {
-        return proKm;
-    }
-
     public Grundlage grundlage() {
         return grundlage;
+    }
+
+    /** Spritpreis (€/l) für einen Monat, siehe Klassenbeschreibung. Leer ohne Beleg und ohne Start-Spritpreis. */
+    public OptionalDouble literpreisFuer(YearMonth monat) {
+        double euro = 0, liter = 0;
+        Tankbeleg letzterDavor = null;
+        for (Tankbeleg b : belegeNachDatum) {
+            YearMonth m = YearMonth.from(b.datum());
+            if (m.equals(monat)) {
+                euro += b.betragEur();
+                liter += b.liter();
+            } else if (m.isBefore(monat)) {
+                letzterDavor = b;
+            }
+        }
+        if (liter > 0) return OptionalDouble.of(euro / liter);
+        if (letzterDavor != null) return OptionalDouble.of(letzterDavor.preisProLiter());
+        if (einstellungen.spritpreisEurProLiter() > 0) return OptionalDouble.of(einstellungen.spritpreisEurProLiter());
+        if (!belegeNachDatum.isEmpty()) return OptionalDouble.of(belegeNachDatum.get(0).preisProLiter());
+        return OptionalDouble.empty();
+    }
+
+    /** Autokosten pro km in einem Monat = Verbrauch × Spritpreis des Monats. */
+    public OptionalDouble autokostenProKm(YearMonth monat) {
+        OptionalDouble preis = literpreisFuer(monat);
+        if (verbrauch.isEmpty() || preis.isEmpty()) return OptionalDouble.empty();
+        return OptionalDouble.of(verbrauch.getAsDouble() / 100 * preis.getAsDouble());
+    }
+
+    /** Autokosten pro km mit dem aktuellsten bekannten Spritpreis (neuester Beleg, sonst Start-Spritpreis). */
+    public OptionalDouble autokostenProKm() {
+        if (belegeNachDatum.isEmpty()) {
+            return verbrauch.isPresent() && einstellungen.spritpreisEurProLiter() > 0
+                    ? OptionalDouble.of(verbrauch.getAsDouble() / 100 * einstellungen.spritpreisEurProLiter())
+                    : OptionalDouble.empty();
+        }
+        return autokostenProKm(YearMonth.from(belegeNachDatum.get(belegeNachDatum.size() - 1).datum()));
     }
 
     /**
      * Ticketpreis, der in diesem Monat galt: der jüngste Preis mit Gültig-ab bis Monatsende.
      * Das Ticket zählt jeden Monat voll; vor dem ersten Preis gibt es kein Ticket (0 €).
+     * Kündigung: einen Preis von 0 € ab dem Kündigungsdatum eintragen.
      */
     public double ticketpreisFuer(YearMonth monat) {
         double preis = 0;
@@ -153,27 +171,44 @@ public final class Kostenrechner {
         return preis;
     }
 
+    // ---------- Monate ----------
+
     public Monatsauswertung auswerten(YearMonth monat) {
-        double autoKm = 0;
-        int autoFahrten = 0, zugFahrten = 0;
+        double autoKm = 0, privatAutoKm = 0;
+        int autoFahrten = 0, zugFahrten = 0, privatAutoFahrten = 0, privatZugFahrten = 0;
         for (Fahrt f : fahrten) {
             if (!YearMonth.from(f.datum()).equals(monat)) continue;
-            if (f.verkehrsmittel() == Verkehrsmittel.AUTO) {
+            boolean auto = f.verkehrsmittel() == Verkehrsmittel.AUTO;
+            if (f.privat()) {
+                if (auto) {
+                    privatAutoKm += f.km();
+                    privatAutoFahrten++;
+                } else {
+                    privatZugFahrten++;
+                }
+            } else if (auto) {
                 autoKm += f.km();
                 autoFahrten++;
             } else {
                 zugFahrten++;
             }
         }
+        OptionalDouble proKm = autokostenProKm(monat);
         double kmPreis = proKm.orElse(0);
         double ticket = ticketpreisFuer(monat);
-        double zugStreckeMitAuto = zugFahrten * standardstreckeKm;
-        return new Monatsauswertung(monat, autoKm, autoFahrten, zugFahrten,
+        boolean sowieso = einstellungen.ticketLaeuftSowieso();
+        double standard = einstellungen.standardstreckeKm();
+        double proPendelfahrt = proKm.isPresent() && standard > 0 ? standard * kmPreis : Double.NaN;
+        return new Monatsauswertung(monat,
+                autoKm, autoFahrten, zugFahrten,
+                privatAutoKm, privatAutoFahrten, privatZugFahrten,
                 proKm.isPresent(), kmPreis,
                 autoKm * kmPreis,
+                privatAutoKm * kmPreis,
+                ticket, sowieso,
+                (autoKm + zugFahrten * standard) * kmPreis + (sowieso ? ticket : 0),
                 ticket,
-                (autoKm + zugStreckeMitAuto) * kmPreis,
-                ticket);
+                proPendelfahrt);
     }
 
     /**
@@ -183,7 +218,7 @@ public final class Kostenrechner {
     public List<Monatsauswertung> alleMonate(YearMonth bis) {
         List<YearMonth> alle = Stream.of(
                         fahrten.stream().map(f -> YearMonth.from(f.datum())),
-                        belege.stream().map(b -> YearMonth.from(b.datum())),
+                        belegeNachDatum.stream().map(b -> YearMonth.from(b.datum())),
                         preiseNachDatum.stream().map(p -> YearMonth.from(p.gueltigAb())))
                 .flatMap(s -> s)
                 .sorted()

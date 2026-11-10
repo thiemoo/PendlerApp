@@ -42,18 +42,27 @@ Die eingegebenen Stationen werden an diese Dienste geschickt, alle anderen Daten
 
 ## Rechenregeln
 
-- **Verbrauch und €/km:** Belege nach km-Stand sortiert, jeder Beleg ist „voll“ oder „teil“ getankt.
-  - **Genau** ab zwei Volltankungen: von der ersten bis zur letzten Volltankung. Teilfüllungen dazwischen
+- **Verbrauch (l/100 km):** Belege nach km-Stand sortiert, jeder Beleg ist „voll“ oder „teil“ getankt.
+  - **Genau** ab zwei Volltankungen: Liter von der ersten bis zur letzten Volltankung. Teilfüllungen dazwischen
     zählen voll mit; Teilfüllungen nach der letzten Volltankung warten auf die nächste.
-  - **Bordcomputer** sonst, wenn in den Einstellungen ein Verbrauch steht: Verbrauch × Spritpreis
-    (Preis vom neuesten Tankbeleg, ohne Beleg der Start-Spritpreis aus den Einstellungen).
+  - **Bordcomputer** sonst, wenn in den Einstellungen ein Verbrauch steht.
   - **Schätzung** sonst: vom ersten bis zum letzten Beleg. Fehler höchstens eine Tankfüllung, wird mit jedem km kleiner.
-  - Liter und Beträge zählen jeweils ab dem Beleg nach dem Startbeleg (dessen Sprit wurde vorher verfahren).
-  - Unter zwei Belegen sind Verbrauch und €/km unbekannt (Anzeige „–“).
-- **Autokosten pro km** = Summe Tankbelege / Δ km — Durchschnitt über alle Belege.
+  - Liter zählen jeweils ab dem Beleg nach dem Startbeleg (dessen Sprit wurde vorher verfahren).
+- **Autokosten pro km** = Verbrauch × Spritpreis **des jeweiligen Monats**, damit alte Monate nicht teurer werden,
+  wenn Sprit später teurer wird. Spritpreis eines Monats: Durchschnitt (€/l) der Belege in diesem Monat,
+  sonst der letzte Beleg davor, sonst der Start-Spritpreis aus den Einstellungen, sonst der erste Beleg danach.
+- **km-Stand-Prüfung:** Ist der km-Stand kleiner als bei einem früheren Beleg, größer als bei einem späteren
+  oder liegen mehr als 3.000 km dazwischen, fragt die App vor dem Speichern nach (wahrscheinlicher Tippfehler).
 - **Ticket** zählt jeden Monat voll mit dem Preis, der in dem Monat galt (jüngster Eintrag mit Gültig-ab ≤ Monatsende).
+  Gekündigt: Preis 0 € ab dem Kündigungsdatum eintragen.
 - **Zugfahrten haben keine km** – das Ticket kostet pauschal, gezählt werden nur die Fahrten.
-- **Monatskosten** = Auto-km × €/km + Ticketpreis.
-  **Nur Auto** = (Auto-km + Zugfahrten × Standardstrecke) × €/km. **Nur Zug** = Ticketpreis.
-- **Ticket pro Zugfahrt** = Ticketpreis / Zugfahrten im Monat, zum Vergleich mit Standardstrecke × €/km.
+- **Privatfahrten** (Häkchen pro Fahrt, z. B. Ausflug nach Nürnberg) zählen nicht zum Pendeln und stehen getrennt;
+  alle folgenden Werte enthalten nur Pendelfahrten.
+- **Pendelkosten** = Auto-km × €/km + Ticketpreis.
+- **Nur Zug** = Ticketpreis.
+- **Nur Auto** = (Auto-km + Zugfahrten × Standardstrecke) × €/km, plus Ticketpreis, wenn in den Einstellungen
+  „Ticket läuft sowieso“ (z. B. Semesterticket) angehakt ist. Dann ist „nur Zug“ immer am günstigsten, und die
+  Übersicht zeigt die **Mehrkosten durch das Auto**.
+- **Kündbares Ticket:** lohnt sich ab ⌈Ticketpreis / (Standardstrecke × €/km)⌉ Pendel-Zugfahrten im Monat.
+- **Ticket pro Zugfahrt** = Ticketpreis / Pendel-Zugfahrten im Monat.
 - Auto-Fixkosten werden schon gespeichert, fließen aber erst in Version 2 in die Auswertung ein.

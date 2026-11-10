@@ -33,7 +33,8 @@ class KostenrechnerTest {
                 beleg("2026-10-20", 90, 50, 11_000)), List.of(), List.of(), Einstellungen.STANDARD);
         assertEquals(Kostenrechner.Grundlage.VOLLTANKUNGEN, r.grundlage());
         assertEquals(7.0, r.verbrauchLiterPro100Km().getAsDouble(), EPS);  // (20 + 50) l / 1000 km
-        assertEquals(126.0 / 1000, r.autokostenProKm().getAsDouble(), EPS);
+        // 7 l/100 km × Spritpreis Oktober (alle Belege: 206 € / 115 l)
+        assertEquals(0.07 * 206 / 115, r.autokostenProKm().getAsDouble(), EPS);
     }
 
     @Test
@@ -84,7 +85,8 @@ class KostenrechnerTest {
                 beleg("2026-10-01", 99, 99, 10_000),
                 beleg("2026-10-10", 40, 25, 10_300)), List.of(), List.of(), Einstellungen.STANDARD);
         assertEquals(60.0 / 700 * 100, r.verbrauchLiterPro100Km().getAsDouble(), EPS);
-        assertEquals(100.0 / 700, r.autokostenProKm().getAsDouble(), EPS);
+        // Verbrauch (60 l / 700 km) × Spritpreis Oktober (199 € / 159 l)
+        assertEquals(60.0 / 700 * 199 / 159, r.autokostenProKm().getAsDouble(), EPS);
     }
 
     @Test
@@ -129,6 +131,8 @@ class KostenrechnerTest {
         assertEquals(13, m.nurAuto(), EPS);  // (80 Auto-km + 1 Zugfahrt × 50 km) × 0,10 €
         assertEquals(43, m.nurZug(), EPS);
         assertEquals(43, m.ticketProZugfahrt(), EPS);
+        assertEquals(5, m.autokostenProPendelfahrt(), EPS);              // 50 km × 0,10 €
+        assertEquals(9, m.zugfahrtenBisTicketSichLohnt().getAsInt());  // 43 € / 5 € = 8,6
         assertEquals(2.0 / 3, m.anteilAutoFahrten(), EPS);
     }
 

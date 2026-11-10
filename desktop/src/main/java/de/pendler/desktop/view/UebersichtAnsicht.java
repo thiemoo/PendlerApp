@@ -32,16 +32,22 @@ public final class UebersichtAnsicht implements Ansicht {
     private final Label kostenDetail = new Label();
     private final Label anteil = new Label();
     private final Label anteilDetail = new Label();
+    private final Label vergleichTitel = new Label();
     private final Label vergleich = new Label();
     private final Label vergleichDetail = new Label();
     private final ListView<String> letzte = new ListView<>();
 
     public UebersichtAnsicht(PendlerRepository repo) {
         this.repo = repo;
+        vergleichTitel.getStyleClass().add("karte-titel");
+        vergleich.getStyleClass().add("karte-wert");
+        vergleichDetail.getStyleClass().add("hinweis");
+        VBox vergleichKarte = new VBox(vergleichTitel, vergleich, vergleichDetail);
+        vergleichKarte.getStyleClass().add("karte");
         FlowPane karten = new FlowPane(12, 12,
-                karte("Kosten diesen Monat", kosten, kostenDetail),
-                karte("Anteil Auto / Zug (Fahrten)", anteil, anteilDetail),
-                karte("Günstiger wäre", vergleich, vergleichDetail));
+                karte("Pendelkosten diesen Monat", kosten, kostenDetail),
+                karte("Anteil Auto / Zug (Pendelfahrten)", anteil, anteilDetail),
+                vergleichKarte);
         Label letzteTitel = new Label("Letzte Einträge");
         letzteTitel.getStyleClass().add("abschnitt");
         letzte.setPlaceholder(new Label("Noch keine Einträge"));
@@ -62,6 +68,46 @@ public final class UebersichtAnsicht implements Ansicht {
     @Override
     public Node knoten() {
         return wurzel;
+    }
+
+    /**
+     * Ticket läuft sowieso: Zug ist immer am günstigsten, also zeigen wir, was das Auto extra gekostet hat.
+     * Kündbares Ticket: ob es sich lohnt, gemessen an den Zugfahrten, die sonst Autofahrten gewesen wären.
+     */
+    private void vergleichAnzeigen(Monatsauswertung m) {
+        if (m.ticketLaeuftSowieso()) {
+            vergleichTitel.setText("Mehrkosten durch das Auto");
+            if (m.autoFahrten() == 0) {
+                vergleich.setText(Ui.euro(0));
+                vergleichDetail.setText("Alle Pendelfahrten mit dem Ticket ✓");
+            } else if (!m.autokostenBekannt()) {
+                vergleich.setText("–");
+                vergleichDetail.setText("Autokosten noch unbekannt");
+            } else {
+                vergleich.setText(Ui.euro(m.autokosten()));
+                vergleichDetail.setText(m.autoFahrten() + "× Auto – mit dem Zug wären sie im Ticket enthalten");
+            }
+            return;
+        }
+
+        vergleichTitel.setText("Lohnt sich das Ticket?");
+        var bis = m.zugfahrtenBisTicketSichLohnt();
+        if (m.ticketpreis() == 0) {
+            vergleich.setText("Kein Ticket");
+            vergleichDetail.setText("Für diesen Monat ist kein Ticketpreis eingetragen");
+        } else if (bis.isEmpty()) {
+            vergleich.setText("–");
+            vergleichDetail.setText("Dafür braucht es Standardstrecke und Autokosten pro km");
+        } else if (m.zugFahrten() >= bis.getAsInt()) {
+            vergleich.setText("Ja ✓");
+            vergleichDetail.setText(m.zugFahrten() + "× Zug spart " + Ui.euro(m.durchZugGespart())
+                    + " Sprit – mehr als das Ticket (" + Ui.euro(m.ticketpreis()) + ")");
+        } else {
+            int fehlen = bis.getAsInt() - m.zugFahrten();
+            vergleich.setText("Noch " + fehlen + (fehlen == 1 ? " Zugfahrt" : " Zugfahrten"));
+            vergleichDetail.setText("Lohnt sich ab " + bis.getAsInt() + " Pendelfahrten mit dem Zug im Monat "
+                    + "(eine Autofahrt ≈ " + Ui.euro(m.autokostenProPendelfahrt()) + ")");
+        }
     }
 
     @Override
@@ -85,31 +131,20 @@ public final class UebersichtAnsicht implements Ansicht {
         }
 
         kosten.setText(Ui.euro(m.gesamtkosten()));
-        kostenDetail.setText("Auto " + Ui.euro(m.autokosten()) + " · Ticket " + Ui.euro(m.ticketpreis()));
+        String privatKosten = m.privatAutoFahrten() > 0 && m.autokostenBekannt()
+                ? " · privat zusätzlich " + Ui.euro(m.privatAutokosten()) : "";
+        kostenDetail.setText("Auto " + Ui.euro(m.autokosten()) + " · Ticket " + Ui.euro(m.ticketpreis()) + privatKosten);
 
+        String privatFahrten = m.privatFahrten() > 0 ? " · dazu " + m.privatFahrten() + "× privat" : "";
         if (m.gesamtFahrten() == 0) {
             anteil.setText("–");
-            anteilDetail.setText("Noch keine Fahrten in diesem Monat");
+            anteilDetail.setText("Noch keine Pendelfahrten in diesem Monat" + privatFahrten);
         } else {
             anteil.setText(Ui.prozent(m.anteilAutoFahrten()) + " / " + Ui.prozent(1 - m.anteilAutoFahrten()));
-            anteilDetail.setText(m.autoFahrten() + "× Auto (" + Ui.km(m.autoKm()) + ") · " + m.zugFahrten() + "× Zug");
+            anteilDetail.setText(m.autoFahrten() + "× Auto (" + Ui.km(m.autoKm()) + ") · " + m.zugFahrten() + "× Zug" + privatFahrten);
         }
 
-        if (!m.autokostenBekannt() || m.gesamtFahrten() == 0) {
-            vergleich.setText("–");
-            vergleichDetail.setText("Nur Auto / nur Zug noch nicht berechenbar");
-        } else {
-            double ist = m.gesamtkosten();
-            double besteAlternative = Math.min(m.nurAuto(), m.nurZug());
-            String name = m.nurAuto() <= m.nurZug() ? "Nur Auto" : "Nur Zug";
-            if (besteAlternative < ist - 0.005) {
-                vergleich.setText(name);
-                vergleichDetail.setText(Ui.euro(besteAlternative) + " – " + Ui.euro(ist - besteAlternative) + " weniger");
-            } else {
-                vergleich.setText("Gemischt passt");
-                vergleichDetail.setText("Nur Auto " + Ui.euro(m.nurAuto()) + " · nur Zug " + Ui.euro(m.nurZug()));
-            }
-        }
+        vergleichAnzeigen(m);
 
         record Eintrag(LocalDate datum, long id, String text) {
         }
@@ -119,7 +154,7 @@ public final class UebersichtAnsicht implements Ansicht {
                     + Ui.euro(b.betragEur()) + " · " + Ui.zahl(b.liter(), 2) + " l · km-Stand " + Ui.zahl(b.kmStand(), 0)));
         }
         for (Fahrt f : fahrten) {
-            eintraege.add(new Eintrag(f.datum(), f.id(), Ui.datum(f.datum()) + "   Fahrt   "
+            eintraege.add(new Eintrag(f.datum(), f.id(), Ui.datum(f.datum()) + (f.privat() ? "   Privatfahrt   " : "   Fahrt   ")
                     + f.verkehrsmittel().anzeigename()
                     + (f.verkehrsmittel() == Verkehrsmittel.AUTO ? " · " + Ui.km(f.km()) : "")
                     + (f.hatNotiz() ? " · „" + f.notiz() + "“" : "")));
