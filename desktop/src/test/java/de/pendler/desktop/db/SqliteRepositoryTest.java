@@ -22,11 +22,11 @@ class SqliteRepositoryTest {
     @Test
     void tankbelegAnlegenAendernLoeschen() {
         try (var repo = new SqliteRepository(tmp.resolve("test.db"))) {
-            Tankbeleg b = repo.speichere(new Tankbeleg(null, LocalDate.of(2026, 11, 1), 70.5, 40.2, 12_345));
+            Tankbeleg b = repo.speichere(new Tankbeleg(null, LocalDate.of(2026, 11, 1), 70.5, 40.2, 12_345, true));
             assertNotNull(b.id());
             assertEquals(List.of(b), repo.alleTankbelege());
 
-            Tankbeleg geaendert = new Tankbeleg(b.id(), b.datum(), 71, 41, 12_346);
+            Tankbeleg geaendert = new Tankbeleg(b.id(), b.datum(), 71, 41, 12_346, false);
             repo.speichere(geaendert);
             assertEquals(List.of(geaendert), repo.alleTankbelege());
 
@@ -49,6 +49,23 @@ class SqliteRepositoryTest {
             assertEquals(List.of(f), repo.alleFahrten());
             assertEquals(List.of(p), repo.alleTicketpreise());
             assertEquals(new Einstellungen(42.5, 120), repo.ladeEinstellungen());
+        }
+    }
+
+    @Test
+    void alteDatenbankOhneVollgetanktSpalteWirdErgaenzt() throws Exception {
+        Path db = tmp.resolve("alt.db");
+        try (var con = java.sql.DriverManager.getConnection("jdbc:sqlite:" + db);
+             var st = con.createStatement()) {
+            st.executeUpdate("CREATE TABLE tankbeleg (id INTEGER PRIMARY KEY AUTOINCREMENT, datum TEXT NOT NULL, "
+                    + "betrag_eur REAL NOT NULL, liter REAL NOT NULL, km_stand INTEGER NOT NULL)");
+            st.executeUpdate("INSERT INTO tankbeleg (datum, betrag_eur, liter, km_stand) VALUES ('2026-10-01', 70, 40, 10000)");
+        }
+        try (var repo = new SqliteRepository(db)) {
+            Tankbeleg alt = repo.alleTankbelege().get(0);
+            assertTrue(alt.vollgetankt(), "alte Belege gelten als Volltankung");
+            repo.speichere(new Tankbeleg(null, LocalDate.of(2026, 11, 1), 30, 15, 10_300, false));
+            assertEquals(2, repo.alleTankbelege().size());
         }
     }
 

@@ -15,45 +15,76 @@ import java.util.stream.Stream;
 /**
  * Rechnet aus Belegen, Fahrten und Ticketpreisen die Monatskosten.
  *
- * <p>Verbrauch und Autokosten pro km nach der Volltank-Methode: Belege nach km-Stand sortiert,
- * Δ km-Stand = letzter minus erster km-Stand. Liter und Beträge zählen ab dem zweiten Beleg, denn der
- * Sprit des ersten Belegs wurde vor dem ersten km-Stand verfahren.
+ * <p>Verbrauch und Autokosten pro km, Belege nach km-Stand sortiert:
+ * <ul>
+ *   <li><b>Exakt</b>, sobald es zwei Volltankungen gibt: von der ersten bis zur letzten Volltankung.
+ *       Dann ist der Tank an beiden Enden gleich voll, alles dazwischen Getankte (auch Teilfüllungen)
+ *       ist genau der verfahrene Sprit. Belege nach der letzten Volltankung warten auf die nächste.</li>
+ *   <li><b>Schätzung</b> sonst: vom ersten bis zum letzten Beleg. Der unbekannte Tankstand macht
+ *       höchstens eine Tankfüllung Fehler aus, der mit jedem km kleiner wird.</li>
+ * </ul>
+ * Liter und Beträge zählen jeweils ab dem Beleg nach dem Startbeleg, denn der Sprit des
+ * Startbelegs wurde vor dessen km-Stand verfahren.
  */
 public final class Kostenrechner {
 
-    private final List<Tankbeleg> belegeNachKm;
+    /** Grundlage der Verbrauchsrechnung: km zwischen Start- und Endbeleg und der Sprit dazwischen. */
+    private record Basis(int deltaKm, double liter, double euro, boolean exakt) {
+    }
+
+    private final List<Tankbeleg> belege;
     private final List<Fahrt> fahrten;
     private final List<Ticketpreis> preiseNachDatum;
+    private final Basis basis; // null = zu wenige Belege
 
     public Kostenrechner(List<Tankbeleg> belege, List<Fahrt> fahrten, List<Ticketpreis> ticketpreise) {
-        this.belegeNachKm = belege.stream().sorted(Comparator.comparingInt(Tankbeleg::kmStand)).toList();
+        this.belege = List.copyOf(belege);
         this.fahrten = List.copyOf(fahrten);
         this.preiseNachDatum = ticketpreise.stream().sorted(Comparator.comparing(Ticketpreis::gueltigAb)).toList();
+        this.basis = basisBerechnen(belege.stream().sorted(Comparator.comparingInt(Tankbeleg::kmStand)).toList());
     }
 
-    private int deltaKm() {
-        if (belegeNachKm.size() < 2) return 0;
-        return belegeNachKm.get(belegeNachKm.size() - 1).kmStand() - belegeNachKm.get(0).kmStand();
+    private static Basis basisBerechnen(List<Tankbeleg> b) {
+        int ersteVoll = -1, letzteVoll = -1;
+        for (int i = 0; i < b.size(); i++) {
+            if (b.get(i).vollgetankt()) {
+                if (ersteVoll < 0) ersteVoll = i;
+                letzteVoll = i;
+            }
+        }
+        if (ersteVoll >= 0 && letzteVoll > ersteVoll) {
+            Basis exakt = summe(b, ersteVoll, letzteVoll, true);
+            if (exakt.deltaKm() > 0) return exakt;
+        }
+        if (b.size() >= 2) {
+            Basis schaetzung = summe(b, 0, b.size() - 1, false);
+            if (schaetzung.deltaKm() > 0) return schaetzung;
+        }
+        return null;
     }
 
-    private List<Tankbeleg> belegeAbZweitem() {
-        return belegeNachKm.subList(Math.min(1, belegeNachKm.size()), belegeNachKm.size());
+    private static Basis summe(List<Tankbeleg> b, int start, int ende, boolean exakt) {
+        double liter = 0, euro = 0;
+        for (int i = start + 1; i <= ende; i++) {
+            liter += b.get(i).liter();
+            euro += b.get(i).betragEur();
+        }
+        return new Basis(b.get(ende).kmStand() - b.get(start).kmStand(), liter, euro, exakt);
     }
 
     /** Verbrauch (l/100 km) = Liter / Δ km-Stand × 100. Leer bei weniger als zwei Belegen. */
     public OptionalDouble verbrauchLiterPro100Km() {
-        int delta = deltaKm();
-        if (delta <= 0) return OptionalDouble.empty();
-        double liter = belegeAbZweitem().stream().mapToDouble(Tankbeleg::liter).sum();
-        return OptionalDouble.of(liter / delta * 100);
+        return basis == null ? OptionalDouble.empty() : OptionalDouble.of(basis.liter() / basis.deltaKm() * 100);
     }
 
     /** Autokosten pro km = Summe Tankbelege / Δ km-Stand. Leer bei weniger als zwei Belegen. */
     public OptionalDouble autokostenProKm() {
-        int delta = deltaKm();
-        if (delta <= 0) return OptionalDouble.empty();
-        double summe = belegeAbZweitem().stream().mapToDouble(Tankbeleg::betragEur).sum();
-        return OptionalDouble.of(summe / delta);
+        return basis == null ? OptionalDouble.empty() : OptionalDouble.of(basis.euro() / basis.deltaKm());
+    }
+
+    /** true, wenn Verbrauch und €/km zwischen zwei Volltankungen gerechnet sind; false bei Schätzung oder unbekannt. */
+    public boolean verbrauchExakt() {
+        return basis != null && basis.exakt();
     }
 
     /**
@@ -100,7 +131,7 @@ public final class Kostenrechner {
     public List<Monatsauswertung> alleMonate(YearMonth bis) {
         List<YearMonth> alle = Stream.of(
                         fahrten.stream().map(f -> YearMonth.from(f.datum())),
-                        belegeNachKm.stream().map(b -> YearMonth.from(b.datum())),
+                        belege.stream().map(b -> YearMonth.from(b.datum())),
                         preiseNachDatum.stream().map(p -> YearMonth.from(p.gueltigAb())))
                 .flatMap(s -> s)
                 .sorted()

@@ -3,8 +3,11 @@ package de.pendler.core.model;
 import java.time.LocalDate;
 import java.util.Objects;
 
-/** Ein Tankbeleg. {@code id == null} bedeutet: noch nicht gespeichert. */
-public record Tankbeleg(Long id, LocalDate datum, double betragEur, double liter, int kmStand) {
+/**
+ * Ein Tankbeleg. {@code id == null} bedeutet: noch nicht gespeichert.
+ * {@code vollgetankt} = Tank war danach randvoll; nur dann ist der Tankstand bekannt.
+ */
+public record Tankbeleg(Long id, LocalDate datum, double betragEur, double liter, int kmStand, boolean vollgetankt) {
 
     public Tankbeleg {
         Objects.requireNonNull(datum, "Datum fehlt");
@@ -14,7 +17,7 @@ public record Tankbeleg(Long id, LocalDate datum, double betragEur, double liter
     }
 
     public Tankbeleg withId(long neueId) {
-        return new Tankbeleg(neueId, datum, betragEur, liter, kmStand);
+        return new Tankbeleg(neueId, datum, betragEur, liter, kmStand, vollgetankt);
     }
 
     public double preisProLiter() {

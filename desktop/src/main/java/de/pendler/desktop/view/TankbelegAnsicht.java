@@ -4,6 +4,7 @@ import de.pendler.core.model.Tankbeleg;
 import de.pendler.core.repo.PendlerRepository;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
+import javafx.scene.control.CheckBox;
 import javafx.scene.control.DatePicker;
 import javafx.scene.control.Label;
 import javafx.scene.control.TableView;
@@ -24,6 +25,7 @@ public final class TankbelegAnsicht implements Ansicht {
     private final TextField betrag = new TextField();
     private final TextField liter = new TextField();
     private final TextField kmStand = new TextField();
+    private final CheckBox vollgetankt = new CheckBox("Vollgetankt (Tank danach randvoll)");
     private final Button speichern = new Button("Beleg speichern");
     private final Button neu = new Button("Neu");
     private final Button loeschen = new Button("Löschen");
@@ -42,16 +44,18 @@ public final class TankbelegAnsicht implements Ansicht {
         form.addRow(1, new Label("Betrag (€)"), betrag);
         form.addRow(2, new Label("Liter"), liter);
         form.addRow(3, new Label("km-Stand"), kmStand);
+        form.add(vollgetankt, 1, 4);
         speichern.getStyleClass().add("primaer");
         speichern.setDefaultButton(true);
         loeschen.getStyleClass().add("gefahr");
-        form.add(new HBox(8, speichern, neu, loeschen), 1, 4);
+        form.add(new HBox(8, speichern, neu, loeschen), 1, 5);
 
         tabelle.getColumns().add(Ui.spalte("Datum", b -> Ui.datum(b.datum())));
         tabelle.getColumns().add(Ui.spalte("Betrag", b -> Ui.euro(b.betragEur())));
         tabelle.getColumns().add(Ui.spalte("Liter", b -> Ui.zahl(b.liter(), 2)));
         tabelle.getColumns().add(Ui.spalte("€/Liter", b -> Ui.zahl(b.preisProLiter(), 3)));
         tabelle.getColumns().add(Ui.spalte("km-Stand", b -> Ui.zahl(b.kmStand(), 0)));
+        tabelle.getColumns().add(Ui.spalte("Füllung", b -> b.vollgetankt() ? "voll" : "teil"));
         tabelle.getSelectionModel().selectedItemProperty().addListener((o, alt, b) -> {
             if (b != null) bearbeiten(b);
         });
@@ -63,8 +67,9 @@ public final class TankbelegAnsicht implements Ansicht {
 
         wurzel.getChildren().addAll(
                 Ui.ueberschrift("Tankbeleg"),
-                Ui.hinweis("Immer volltanken und den km-Stand vom Tacho eintragen – dann stimmen Verbrauch und Kosten pro km. "
-                        + "Gerechnet wird ab dem zweiten Beleg."),
+                Ui.hinweis("Teilfüllungen sind in Ordnung – jeden Beleg mit km-Stand vom Tacho eintragen. "
+                        + "Ab zwei Volltankungen rechnet die App Verbrauch und Kosten pro km genau (von Volltankung "
+                        + "zu Volltankung), vorher ist es eine Schätzung, die mit jedem Beleg genauer wird."),
                 form, tabelle);
         leeren();
     }
@@ -72,9 +77,11 @@ public final class TankbelegAnsicht implements Ansicht {
     private void speichern() {
         try {
             Tankbeleg b = new Tankbeleg(bearbeiteId, Ui.datumLesen(datum),
-                    Ui.zahlLesen(betrag, "Betrag"), Ui.zahlLesen(liter, "Liter"), Ui.ganzzahlLesen(kmStand, "km-Stand"));
+                    Ui.zahlLesen(betrag, "Betrag"), Ui.zahlLesen(liter, "Liter"), Ui.ganzzahlLesen(kmStand, "km-Stand"),
+                    vollgetankt.isSelected());
             repo.speichere(b);
             leeren();
+            vollgetankt.setSelected(b.vollgetankt()); // nächster Beleg: zuletzt gewählte Füllung
             aktualisieren();
         } catch (RuntimeException ex) {
             Ui.fehler(ex);
@@ -95,6 +102,7 @@ public final class TankbelegAnsicht implements Ansicht {
         betrag.setText(Ui.zahl(b.betragEur(), 2));
         liter.setText(Ui.zahl(b.liter(), 2));
         kmStand.setText(String.valueOf(b.kmStand()));
+        vollgetankt.setSelected(b.vollgetankt());
         speichern.setText("Änderung speichern");
         loeschen.setDisable(false);
     }

@@ -17,7 +17,47 @@ class KostenrechnerTest {
     private static final double EPS = 1e-9;
 
     private static Tankbeleg beleg(String datum, double betrag, double liter, int km) {
-        return new Tankbeleg(null, LocalDate.parse(datum), betrag, liter, km);
+        return new Tankbeleg(null, LocalDate.parse(datum), betrag, liter, km, true);
+    }
+
+    private static Tankbeleg teil(String datum, double betrag, double liter, int km) {
+        return new Tankbeleg(null, LocalDate.parse(datum), betrag, liter, km, false);
+    }
+
+    @Test
+    void teilfuellungZwischenVolltankungenWirdGenauGerechnet() {
+        var r = new Kostenrechner(List.of(
+                beleg("2026-10-01", 80, 45, 10_000),
+                teil("2026-10-10", 36, 20, 10_500),
+                beleg("2026-10-20", 90, 50, 11_000)), List.of(), List.of());
+        assertTrue(r.verbrauchExakt());
+        assertEquals(7.0, r.verbrauchLiterPro100Km().getAsDouble(), EPS);  // (20 + 50) l / 1000 km
+        assertEquals(126.0 / 1000, r.autokostenProKm().getAsDouble(), EPS);
+    }
+
+    @Test
+    void teilfuellungNachLetzterVolltankungWartetAufDieNaechste() {
+        var r = new Kostenrechner(List.of(
+                beleg("2026-10-01", 80, 45, 10_000),
+                beleg("2026-10-20", 126, 70, 11_000),
+                teil("2026-10-25", 18, 10, 11_500)), List.of(), List.of());
+        assertTrue(r.verbrauchExakt());
+        assertEquals(7.0, r.verbrauchLiterPro100Km().getAsDouble(), EPS);
+    }
+
+    @Test
+    void ohneZweiVolltankungenWirdGeschaetzt() {
+        var r = new Kostenrechner(List.of(
+                beleg("2026-10-01", 80, 45, 10_000),
+                teil("2026-10-10", 36, 20, 10_500)), List.of(), List.of());
+        assertFalse(r.verbrauchExakt());
+        assertEquals(4.0, r.verbrauchLiterPro100Km().getAsDouble(), EPS);
+
+        var nurTeil = new Kostenrechner(List.of(
+                teil("2026-10-01", 30, 20, 10_000),
+                teil("2026-10-10", 36, 20, 10_400)), List.of(), List.of());
+        assertFalse(nurTeil.verbrauchExakt());
+        assertEquals(5.0, nurTeil.verbrauchLiterPro100Km().getAsDouble(), EPS);
     }
 
     private static Fahrt fahrt(String datum, Verkehrsmittel vm, double km) {

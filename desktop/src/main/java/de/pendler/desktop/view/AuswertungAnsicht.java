@@ -28,6 +28,8 @@ public final class AuswertungAnsicht implements Ansicht {
     private final Label hinweis = Ui.hinweis("");
     private final Label autoProKm = new Label();
     private final Label verbrauch = new Label();
+    private final Label autoProKmDetail = new Label();
+    private final Label verbrauchDetail = new Label();
     private final Label zugProKm = new Label();
     private final Label zugProKmDetail = new Label();
     private final BarChart<String, Number> diagramm;
@@ -37,8 +39,8 @@ public final class AuswertungAnsicht implements Ansicht {
         this.repo = repo;
 
         FlowPane karten = new FlowPane(12, 12,
-                karte("Autokosten pro km", autoProKm, new Label("Sprit, alle Belege")),
-                karte("Verbrauch", verbrauch, new Label("Volltank-Methode")),
+                karte("Autokosten pro km", autoProKm, autoProKmDetail),
+                karte("Verbrauch", verbrauch, verbrauchDetail),
                 karte("Zug pro km (dieser Monat)", zugProKm, zugProKmDetail));
 
         CategoryAxis x = new CategoryAxis();
@@ -94,6 +96,11 @@ public final class AuswertungAnsicht implements Ansicht {
         OptionalDouble lPro100 = r.verbrauchLiterPro100Km();
         autoProKm.setText(proKm.isPresent() ? Ui.euroProKm(proKm.getAsDouble()) : "–");
         verbrauch.setText(lPro100.isPresent() ? Ui.zahl(lPro100.getAsDouble(), 1) + " l/100 km" : "–");
+        String grundlage = !proKm.isPresent() ? "" : r.verbrauchExakt()
+                ? "Genau: von Volltankung zu Volltankung"
+                : "Schätzung – genau ab zwei Volltankungen";
+        autoProKmDetail.setText(grundlage);
+        verbrauchDetail.setText(grundlage);
         hinweis.setText(proKm.isPresent() ? ""
                 : "Für Autokosten pro km braucht es mindestens zwei Tankbelege mit unterschiedlichem km-Stand.");
 

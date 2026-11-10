@@ -43,7 +43,12 @@ public final class SqliteRepository implements PendlerRepository, AutoCloseable 
                         datum      TEXT    NOT NULL,
                         betrag_eur REAL    NOT NULL,
                         liter      REAL    NOT NULL,
-                        km_stand   INTEGER NOT NULL)""");
+                        km_stand   INTEGER NOT NULL,
+                        vollgetankt INTEGER NOT NULL DEFAULT 1)""");
+            // Datenbanken aus Version 1.0 haben die Spalte noch nicht; alte Belege galten als Volltankung.
+            if (!spalteVorhanden(st, "tankbeleg", "vollgetankt")) {
+                st.executeUpdate("ALTER TABLE tankbeleg ADD COLUMN vollgetankt INTEGER NOT NULL DEFAULT 1");
+            }
             st.executeUpdate("""
                     CREATE TABLE IF NOT EXISTS fahrt (
                         id             INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -64,23 +69,34 @@ public final class SqliteRepository implements PendlerRepository, AutoCloseable 
         }
     }
 
+    private static boolean spalteVorhanden(Statement st, String tabelle, String spalte) throws SQLException {
+        try (ResultSet rs = st.executeQuery("PRAGMA table_info(" + tabelle + ")")) {
+            while (rs.next()) {
+                if (spalte.equalsIgnoreCase(rs.getString("name"))) return true;
+            }
+            return false;
+        }
+    }
+
     // ---------- Tankbeleg ----------
 
     @Override
     public List<Tankbeleg> alleTankbelege() {
-        return abfrage("SELECT id, datum, betrag_eur, liter, km_stand FROM tankbeleg ORDER BY datum DESC, km_stand DESC",
-                rs -> new Tankbeleg(rs.getLong(1), LocalDate.parse(rs.getString(2)), rs.getDouble(3), rs.getDouble(4), rs.getInt(5)));
+        return abfrage("SELECT id, datum, betrag_eur, liter, km_stand, vollgetankt FROM tankbeleg ORDER BY datum DESC, km_stand DESC",
+                rs -> new Tankbeleg(rs.getLong(1), LocalDate.parse(rs.getString(2)), rs.getDouble(3), rs.getDouble(4),
+                        rs.getInt(5), rs.getInt(6) != 0));
     }
 
     @Override
     public Tankbeleg speichere(Tankbeleg b) {
+        int voll = b.vollgetankt() ? 1 : 0;
         if (b.id() == null) {
-            long id = einfuegen("INSERT INTO tankbeleg (datum, betrag_eur, liter, km_stand) VALUES (?, ?, ?, ?)",
-                    b.datum().toString(), b.betragEur(), b.liter(), b.kmStand());
+            long id = einfuegen("INSERT INTO tankbeleg (datum, betrag_eur, liter, km_stand, vollgetankt) VALUES (?, ?, ?, ?, ?)",
+                    b.datum().toString(), b.betragEur(), b.liter(), b.kmStand(), voll);
             return b.withId(id);
         }
-        aendern("UPDATE tankbeleg SET datum = ?, betrag_eur = ?, liter = ?, km_stand = ? WHERE id = ?",
-                b.datum().toString(), b.betragEur(), b.liter(), b.kmStand(), b.id());
+        aendern("UPDATE tankbeleg SET datum = ?, betrag_eur = ?, liter = ?, km_stand = ?, vollgetankt = ? WHERE id = ?",
+                b.datum().toString(), b.betragEur(), b.liter(), b.kmStand(), voll, b.id());
         return b;
     }
 

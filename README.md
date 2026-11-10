@@ -33,9 +33,12 @@ Die Daten liegen in `~/.pendlerapp/pendler.db` (SQLite). Andere Datei: JVM-Optio
 
 ## Rechenregeln
 
-- **Volltank-Methode:** Belege nach km-Stand sortiert. Δ km = letzter − erster km-Stand.
-  Liter und Beträge zählen **ab dem zweiten Beleg** (der Sprit vom ersten Beleg wurde vor dem ersten km-Stand verfahren).
-  Unter zwei Belegen sind Verbrauch und €/km unbekannt (Anzeige „–“).
+- **Verbrauch und €/km:** Belege nach km-Stand sortiert, jeder Beleg ist „voll“ oder „teil“ getankt.
+  - **Genau** ab zwei Volltankungen: von der ersten bis zur letzten Volltankung. Teilfüllungen dazwischen
+    zählen voll mit; Teilfüllungen nach der letzten Volltankung warten auf die nächste.
+  - **Schätzung** sonst: vom ersten bis zum letzten Beleg. Fehler höchstens eine Tankfüllung, wird mit jedem km kleiner.
+  - Liter und Beträge zählen jeweils ab dem Beleg nach dem Startbeleg (dessen Sprit wurde vorher verfahren).
+  - Unter zwei Belegen sind Verbrauch und €/km unbekannt (Anzeige „–“).
 - **Autokosten pro km** = Summe Tankbelege / Δ km — Durchschnitt über alle Belege.
 - **Ticket** zählt jeden Monat voll mit dem Preis, der in dem Monat galt (jüngster Eintrag mit Gültig-ab ≤ Monatsende).
 - **Monatskosten** = Auto-km × €/km + Ticketpreis. **Nur Auto** = alle km × €/km. **Nur Zug** = Ticketpreis.
