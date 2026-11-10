@@ -4,6 +4,7 @@ import de.pendler.core.calc.Kostenrechner;
 import de.pendler.core.calc.Monatsauswertung;
 import de.pendler.core.model.Einstellungen;
 import de.pendler.core.repo.PendlerRepository;
+import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.chart.BarChart;
 import javafx.scene.chart.CategoryAxis;
@@ -11,13 +12,18 @@ import javafx.scene.chart.NumberAxis;
 import javafx.scene.chart.XYChart;
 import javafx.scene.control.Label;
 import javafx.scene.control.TableView;
+import javafx.scene.control.ToggleButton;
+import javafx.scene.control.ToggleGroup;
 import javafx.scene.layout.FlowPane;
+import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 
 import java.time.YearMonth;
 import java.util.List;
 import java.util.OptionalDouble;
+import java.util.prefs.Preferences;
 
 /** Monatsdiagramm, €/km je Verkehrsmittel und Vergleich mit „nur Auto“ / „nur Zug“. */
 public final class AuswertungAnsicht implements Ansicht {
@@ -35,6 +41,11 @@ public final class AuswertungAnsicht implements Ansicht {
     private final Label ticketProFahrtDetail = new Label();
     private final BarChart<String, Number> diagramm;
     private final TableView<Monatsauswertung> tabelle = Ui.tabelle();
+    private static final String SCHLUESSEL_MIT_PRIVAT = "auswertungMitPrivatfahrten";
+    private final ToggleButton nurPendeln = new ToggleButton("Nur Pendeln");
+    private final ToggleButton mitPrivatfahrten = new ToggleButton("Mit Privatfahrten");
+    /** true: private Autofahrten (Sprit) und private Zugfahrten (Ticketnutzung) zählen mit. */
+    private boolean mitPrivat;
 
     public AuswertungAnsicht(PendlerRepository repo) {
         this.repo = repo;
@@ -54,20 +65,53 @@ public final class AuswertungAnsicht implements Ansicht {
         diagramm.setPrefHeight(300);
         diagramm.setMinHeight(240);
 
+        // Spalten lesen „mitPrivat“ bei jedem Aktualisieren neu
         tabelle.getColumns().add(Ui.spalte("Monat", m -> Ui.MONAT_KURZ.format(m.monat())));
-        tabelle.getColumns().add(Ui.spalte("Auto-km", m -> Ui.km(m.autoKm())));
-        tabelle.getColumns().add(Ui.spalte("Zugfahrten", m -> String.valueOf(m.zugFahrten())));
-        tabelle.getColumns().add(Ui.spalte("Auto", m -> autoBetrag(m, m.autokosten(), m.autoFahrten())));
+        tabelle.getColumns().add(Ui.spalte("Auto-km", m -> Ui.km(m.autoKm(mitPrivat))));
+        tabelle.getColumns().add(Ui.spalte("Zugfahrten", m -> String.valueOf(m.zugFahrten(mitPrivat))));
+        tabelle.getColumns().add(Ui.spalte("Auto", m -> autoBetrag(m, m.autokosten(mitPrivat), m.autoFahrten(mitPrivat))));
         tabelle.getColumns().add(Ui.spalte("Ticket", m -> Ui.euro(m.ticketpreis())));
-        tabelle.getColumns().add(Ui.spalte("Tatsächlich", m -> autoBetrag(m, m.gesamtkosten(), m.autoFahrten())));
-        tabelle.getColumns().add(Ui.spalte("Nur Auto", m -> autoBetrag(m, m.nurAuto(), m.gesamtFahrten())));
-        tabelle.getColumns().add(Ui.spalte("Nur Zug", m -> Ui.euro(m.nurZug())));
-        tabelle.getColumns().add(Ui.spalte("Ticket/Fahrt", m -> Double.isNaN(m.ticketProZugfahrt()) ? "–" : Ui.euro(m.ticketProZugfahrt())));
-        tabelle.getColumns().add(Ui.spalte("Privat", AuswertungAnsicht::privatText));
+        tabelle.getColumns().add(Ui.spalte("Tatsächlich", m -> autoBetrag(m, m.gesamtkosten(mitPrivat), m.autoFahrten(mitPrivat))));
+        tabelle.getColumns().add(Ui.spalte("Nur Auto", m -> autoBetrag(m, m.nurAuto(mitPrivat),
+                m.gesamtFahrten() + (mitPrivat ? m.privatAutoFahrten() : 0))));
+        tabelle.getColumns().add(Ui.spalte("Nur Zug", m -> autoBetrag(m, m.nurZug(mitPrivat), mitPrivat ? m.privatAutoFahrten() : 0)));
+        tabelle.getColumns().add(Ui.spalte("Ticket/Fahrt", m -> Double.isNaN(m.ticketProZugfahrt(mitPrivat)) ? "–"
+                : Ui.euro(m.ticketProZugfahrt(mitPrivat))));
+        var privatSpalte = Ui.<Monatsauswertung>spalte("Privat", AuswertungAnsicht::privatText);
+        privatSpalte.setMinWidth(165);
+        tabelle.getColumns().add(privatSpalte);
         tabelle.setMinHeight(160);
         VBox.setVgrow(tabelle, Priority.ALWAYS);
 
-        wurzel.getChildren().addAll(Ui.ueberschrift("Auswertung"), hinweis, karten, diagramm, tabelle);
+        // Umschalter: nur Pendeln oder mit Privatfahrten
+        ToggleGroup gruppe = new ToggleGroup();
+        nurPendeln.setToggleGroup(gruppe);
+        mitPrivatfahrten.setToggleGroup(gruppe);
+        nurPendeln.getStyleClass().addAll("umschalter", "links");
+        mitPrivatfahrten.getStyleClass().addAll("umschalter", "rechts");
+        mitPrivat = einstellungsspeicher().getBoolean(SCHLUESSEL_MIT_PRIVAT, false);
+        (mitPrivat ? mitPrivatfahrten : nurPendeln).setSelected(true);
+        gruppe.selectedToggleProperty().addListener((o, alt, neu) -> {
+            if (neu == null) {          // Abwählen per Klick verhindern
+                alt.setSelected(true);
+                return;
+            }
+            mitPrivat = neu == mitPrivatfahrten;
+            einstellungsspeicher().putBoolean(SCHLUESSEL_MIT_PRIVAT, mitPrivat);
+            aktualisieren();
+        });
+        HBox umschalter = new HBox(nurPendeln, mitPrivatfahrten);
+        umschalter.setAlignment(Pos.CENTER_LEFT);
+        Region luecke = new Region();
+        HBox.setHgrow(luecke, Priority.ALWAYS);
+        HBox kopf = new HBox(16, Ui.ueberschrift("Auswertung"), luecke, umschalter);
+        kopf.setAlignment(Pos.CENTER_LEFT);
+
+        wurzel.getChildren().addAll(kopf, hinweis, karten, diagramm, tabelle);
+    }
+
+    private static Preferences einstellungsspeicher() {
+        return Preferences.userNodeForPackage(AuswertungAnsicht.class);
     }
 
     /** Privatfahrten des Monats, z. B. „2× Zug · 1× Auto (3,20 €)“ – nicht in den Pendelkosten enthalten. */
@@ -127,7 +171,11 @@ public final class AuswertungAnsicht implements Ansicht {
             hinweis.setText("Bitte in den Einstellungen die Standardstrecke eintragen – "
                     + "sonst zählen Zugfahrten bei „nur Auto“ mit 0 km.");
         } else {
-            hinweis.setText("Nur Pendelfahrten, Privatfahrten stehen extra. „Nur Auto“ rechnet jede Zugfahrt mit der Standardstrecke ("
+            String umfang = mitPrivat
+                    ? "Mit Privatfahrten: private Autofahrten zählen mit ihrem Sprit überall mit (auch bei „nur Zug“, "
+                    + "denn sie gingen nicht mit dem Zug), private Zugfahrten senken den Ticketpreis pro Fahrt. "
+                    : "Nur Pendelfahrten, Privatfahrten stehen extra. ";
+            hinweis.setText(umfang + "„Nur Auto“ rechnet jede Pendel-Zugfahrt mit der Standardstrecke ("
                     + Ui.km(standardstrecke) + ")" + (einstellungen.ticketLaeuftSowieso()
                     ? " und enthält das Ticket, weil es sowieso läuft."
                     : " und ohne Ticket, weil es kündbar ist.")
@@ -138,13 +186,17 @@ public final class AuswertungAnsicht implements Ansicht {
         String mitAuto = Double.isNaN(aktuell.autokostenProPendelfahrt()) ? ""
                 : " · mit Auto " + Ui.euro(aktuell.autokostenProPendelfahrt());
         String lohntAb = aktuell.zugfahrtenBisTicketSichLohnt().isPresent()
-                ? " · lohnt sich ab " + aktuell.zugfahrtenBisTicketSichLohnt().getAsInt() + " Fahrten" : "";
-        if (aktuell.zugFahrten() == 0) {
+                ? " · lohnt sich ab " + aktuell.zugfahrtenBisTicketSichLohnt().getAsInt() + " Pendelfahrten" : "";
+        int zugfahrten = aktuell.zugFahrten(mitPrivat);
+        if (zugfahrten == 0) {
             ticketProFahrt.setText("–");
-            ticketProFahrtDetail.setText("Noch keine Pendel-Zugfahrt" + lohntAb);
+            ticketProFahrtDetail.setText((mitPrivat ? "Noch keine Zugfahrt" : "Noch keine Pendel-Zugfahrt") + lohntAb);
         } else {
-            ticketProFahrt.setText(Ui.euro(aktuell.ticketProZugfahrt()));
-            ticketProFahrtDetail.setText(Ui.euro(aktuell.ticketpreis()) + " / " + aktuell.zugFahrten() + " Fahrten" + mitAuto + lohntAb);
+            ticketProFahrt.setText(Ui.euro(aktuell.ticketProZugfahrt(mitPrivat)));
+            String privatAnteil = mitPrivat && aktuell.privatZugFahrten() > 0
+                    ? " (davon " + aktuell.privatZugFahrten() + " privat)" : "";
+            ticketProFahrtDetail.setText(Ui.euro(aktuell.ticketpreis()) + " / " + zugfahrten + " Fahrten" + privatAnteil
+                    + mitAuto + lohntAb);
         }
 
         List<Monatsauswertung> monate = r.alleMonate(YearMonth.now());
@@ -159,9 +211,9 @@ public final class AuswertungAnsicht implements Ansicht {
         List<Monatsauswertung> imDiagramm = monate.subList(Math.max(0, monate.size() - MONATE_IM_DIAGRAMM), monate.size());
         for (Monatsauswertung m : imDiagramm) {
             String kategorie = Ui.MONAT_KURZ.format(m.monat());
-            ist.getData().add(new XYChart.Data<>(kategorie, m.gesamtkosten()));
-            nurAuto.getData().add(new XYChart.Data<>(kategorie, m.nurAuto()));
-            nurZug.getData().add(new XYChart.Data<>(kategorie, m.nurZug()));
+            ist.getData().add(new XYChart.Data<>(kategorie, m.gesamtkosten(mitPrivat)));
+            nurAuto.getData().add(new XYChart.Data<>(kategorie, m.nurAuto(mitPrivat)));
+            nurZug.getData().add(new XYChart.Data<>(kategorie, m.nurZug(mitPrivat)));
         }
         diagramm.getData().setAll(List.of(ist, nurAuto, nurZug));
     }

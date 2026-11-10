@@ -66,7 +66,7 @@ public final class PendlerFenster extends Application {
         ToggleButton start = (ToggleButton) gruppe.getToggles().get(0);
         start.fire();
 
-        Scene scene = new Scene(root, 1100, 720);
+        Scene scene = new Scene(root, 1280, 780);
         scene.getStylesheets().add(PendlerFenster.class.getResource("style.css").toExternalForm());
         stage.setTitle("Fahrtkosten-Tracker");
         stage.setScene(scene);

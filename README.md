@@ -57,7 +57,9 @@ Die eingegebenen Stationen werden an diese Dienste geschickt, alle anderen Daten
   Gekündigt: Preis 0 € ab dem Kündigungsdatum eintragen.
 - **Zugfahrten haben keine km** – das Ticket kostet pauschal, gezählt werden nur die Fahrten.
 - **Privatfahrten** (Häkchen pro Fahrt, z. B. Ausflug nach Nürnberg) zählen nicht zum Pendeln und stehen getrennt;
-  alle folgenden Werte enthalten nur Pendelfahrten.
+  alle folgenden Werte enthalten nur Pendelfahrten. In der Auswertung schaltet „Mit Privatfahrten“ sie dazu:
+  private Autofahrten zählen mit ihrem Sprit in allen Szenarien (auch bei „nur Zug“, weil sie nicht mit dem Zug
+  gingen), private Zugfahrten senken den Ticketpreis pro Fahrt, gehen aber nicht in „nur Auto“ ein (Strecke unbekannt).
 - **Pendelkosten** = Auto-km × €/km + Ticketpreis.
 - **Nur Zug** = Ticketpreis.
 - **Nur Auto** = (Auto-km + Zugfahrten × Standardstrecke) × €/km, plus Ticketpreis, wenn in den Einstellungen

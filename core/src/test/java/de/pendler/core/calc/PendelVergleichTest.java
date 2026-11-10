@@ -86,6 +86,30 @@ class PendelVergleichTest {
     }
 
     @Test
+    void mitPrivatfahrtenZaehltDerSpritUeberallMit() {
+        var m = november(List.of(
+                auto("2026-11-02", 60),
+                zug("2026-11-03"),
+                privat(zug("2026-11-07")),            // Ausflug nach Nürnberg
+                privat(auto("2026-11-08", 30))),      // Kinder bringen: 3 € Sprit
+                KUENDBAR);
+        // ohne Privatfahrten: wie bisher
+        assertEquals(49, m.gesamtkosten(false), EPS);      // 6 € + 43 €
+        assertEquals(12, m.nurAuto(false), EPS);
+        assertEquals(43, m.nurZug(false), EPS);
+        assertEquals(43, m.ticketProZugfahrt(false), EPS);
+        // mit Privatfahrten
+        assertEquals(90, m.autoKm(true), EPS);
+        assertEquals(2, m.autoFahrten(true));
+        assertEquals(2, m.zugFahrten(true));
+        assertEquals(9, m.autokosten(true), EPS);
+        assertEquals(52, m.gesamtkosten(true), EPS);       // 9 € Sprit + 43 € Ticket
+        assertEquals(15, m.nurAuto(true), EPS);            // 12 € + 3 € Kinder bringen
+        assertEquals(46, m.nurZug(true), EPS);             // Ticket + 3 € Kinder bringen (geht nicht mit dem Zug)
+        assertEquals(21.5, m.ticketProZugfahrt(true), EPS); // Ticket zweimal genutzt
+    }
+
+    @Test
     void alteMonateBehaltenIhrenSpritpreis() {
         var belege = List.of(
                 new Tankbeleg(null, LocalDate.of(2026, 10, 5), 50, 25, 10_000, true),   // Oktober: 2,00 €/l

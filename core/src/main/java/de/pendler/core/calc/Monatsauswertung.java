@@ -72,4 +72,44 @@ public record Monatsauswertung(
     public double durchZugGespart() {
         return Double.isNaN(autokostenProPendelfahrt) ? Double.NaN : zugFahrten * autokostenProPendelfahrt;
     }
+
+    // ---------- Wahlweise mit Privatfahrten ----------
+    //
+    // Mit Privatfahrten: Private Autofahrten kosten Sprit und zählen überall mit – auch bei „nur Zug“,
+    // denn z. B. „Kinder bringen“ ginge nicht mit dem Zug. Private Zugfahrten senken den Ticketpreis
+    // pro Fahrt, gehen aber nicht in „nur Auto“ ein, weil ihre Strecke unbekannt ist.
+
+    public double autoKm(boolean mitPrivat) {
+        return autoKm + (mitPrivat ? privatAutoKm : 0);
+    }
+
+    public int autoFahrten(boolean mitPrivat) {
+        return autoFahrten + (mitPrivat ? privatAutoFahrten : 0);
+    }
+
+    public int zugFahrten(boolean mitPrivat) {
+        return zugFahrten + (mitPrivat ? privatZugFahrten : 0);
+    }
+
+    public double autokosten(boolean mitPrivat) {
+        return autokosten + (mitPrivat ? privatAutokosten : 0);
+    }
+
+    public double gesamtkosten(boolean mitPrivat) {
+        return autokosten(mitPrivat) + ticketpreis;
+    }
+
+    public double nurAuto(boolean mitPrivat) {
+        return nurAuto + (mitPrivat ? privatAutokosten : 0);
+    }
+
+    public double nurZug(boolean mitPrivat) {
+        return nurZug + (mitPrivat ? privatAutokosten : 0);
+    }
+
+    /** Ticketpreis pro Zugfahrt; mit Privatfahrten zählt jede Nutzung des Tickets. NaN ohne Zugfahrten. */
+    public double ticketProZugfahrt(boolean mitPrivat) {
+        int n = zugFahrten(mitPrivat);
+        return n == 0 ? Double.NaN : ticketpreis / n;
+    }
 }
