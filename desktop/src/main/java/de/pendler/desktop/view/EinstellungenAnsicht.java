@@ -32,6 +32,8 @@ public final class EinstellungenAnsicht implements Ansicht {
 
     private final TextField standardstrecke = new TextField();
     private final TextField fixkosten = new TextField();
+    private final TextField bordcomputer = new TextField();
+    private final TextField spritpreis = new TextField();
     private final Label gespeichert = Ui.hinweis("");
 
     public EinstellungenAnsicht(PendlerRepository repo) {
@@ -64,10 +66,17 @@ public final class EinstellungenAnsicht implements Ansicht {
         allgemein.addRow(0, new Label("Standardstrecke (km)"), standardstrecke);
         allgemein.addRow(1, new Label("Auto-Fixkosten (€/Monat)"), fixkosten);
         allgemein.add(Ui.hinweis("Versicherung, Steuer, Wartung – fließt ab Version 2 in die Auswertung ein."), 1, 2);
+        bordcomputer.setPromptText("optional, z. B. 6,4");
+        spritpreis.setPromptText("optional, z. B. 1,79");
+        allgemein.addRow(3, new Label("Verbrauch laut Bordcomputer (l/100 km)"), bordcomputer);
+        allgemein.addRow(4, new Label("Spritpreis (€/Liter)"), spritpreis);
+        allgemein.add(Ui.hinweis("Startwerte, damit die Autokosten von Anfang an berechnet werden. Der Bordcomputer-Wert "
+                + "gilt, bis es zwei Volltankungen gibt – dann rechnet die App mit deinem echten Verbrauch. "
+                + "Der Spritpreis gilt nur, bis du den ersten Tankbeleg erfasst; danach zählt der Preis vom neuesten Beleg."), 1, 5);
         Button allgemeinSpeichern = new Button("Einstellungen speichern");
         allgemeinSpeichern.getStyleClass().add("primaer");
         allgemeinSpeichern.setOnAction(e -> allgemeinSpeichern());
-        allgemein.add(new HBox(12, allgemeinSpeichern, gespeichert), 1, 3);
+        allgemein.add(new HBox(12, allgemeinSpeichern, gespeichert), 1, 6);
 
         Label ticketTitel = new Label("Deutschland-Ticket");
         ticketTitel.getStyleClass().add("abschnitt");
@@ -124,10 +133,10 @@ public final class EinstellungenAnsicht implements Ansicht {
 
     private void allgemeinSpeichern() {
         try {
-            String fix = fixkosten.getText() == null || fixkosten.getText().isBlank() ? "0" : fixkosten.getText();
-            fixkosten.setText(fix);
             repo.speichere(new Einstellungen(Ui.zahlLesen(standardstrecke, "Standardstrecke"),
-                    Ui.zahlLesen(fixkosten, "Fixkosten")));
+                    Ui.optionaleZahlLesen(fixkosten, "Fixkosten"),
+                    Ui.optionaleZahlLesen(bordcomputer, "Verbrauch laut Bordcomputer"),
+                    Ui.optionaleZahlLesen(spritpreis, "Spritpreis")));
             gespeichert.setText("Gespeichert ✓");
         } catch (RuntimeException ex) {
             Ui.fehler(ex);
@@ -145,6 +154,8 @@ public final class EinstellungenAnsicht implements Ansicht {
         Einstellungen e = repo.ladeEinstellungen();
         standardstrecke.setText(e.standardstreckeKm() > 0 ? Ui.zahl(e.standardstreckeKm(), 1) : "");
         fixkosten.setText(Ui.zahl(e.fixkostenAutoEurMonat(), 2));
+        bordcomputer.setText(e.verbrauchBordcomputerL100() > 0 ? Ui.zahl(e.verbrauchBordcomputerL100(), 1) : "");
+        spritpreis.setText(e.spritpreisEurProLiter() > 0 ? Ui.zahl(e.spritpreisEurProLiter(), 3) : "");
         gespeichert.setText("");
     }
 }

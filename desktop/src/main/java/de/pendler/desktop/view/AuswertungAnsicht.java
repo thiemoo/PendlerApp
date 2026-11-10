@@ -2,6 +2,7 @@ package de.pendler.desktop.view;
 
 import de.pendler.core.calc.Kostenrechner;
 import de.pendler.core.calc.Monatsauswertung;
+import de.pendler.core.model.Einstellungen;
 import de.pendler.core.repo.PendlerRepository;
 import javafx.scene.Node;
 import javafx.scene.chart.BarChart;
@@ -91,19 +92,23 @@ public final class AuswertungAnsicht implements Ansicht {
 
     @Override
     public void aktualisieren() {
-        double standardstrecke = repo.ladeEinstellungen().standardstreckeKm();
-        Kostenrechner r = new Kostenrechner(repo.alleTankbelege(), repo.alleFahrten(), repo.alleTicketpreise(), standardstrecke);
+        Einstellungen einstellungen = repo.ladeEinstellungen();
+        double standardstrecke = einstellungen.standardstreckeKm();
+        Kostenrechner r = new Kostenrechner(repo.alleTankbelege(), repo.alleFahrten(), repo.alleTicketpreise(), einstellungen);
         OptionalDouble proKm = r.autokostenProKm();
         OptionalDouble lPro100 = r.verbrauchLiterPro100Km();
         autoProKm.setText(proKm.isPresent() ? Ui.euroProKm(proKm.getAsDouble()) : "–");
         verbrauch.setText(lPro100.isPresent() ? Ui.zahl(lPro100.getAsDouble(), 1) + " l/100 km" : "–");
-        String grundlage = !proKm.isPresent() ? "" : r.verbrauchExakt()
-                ? "Genau: von Volltankung zu Volltankung"
-                : "Schätzung – genau ab zwei Volltankungen";
+        String grundlage = switch (r.grundlage()) {
+            case VOLLTANKUNGEN -> "Genau: von Volltankung zu Volltankung";
+            case BORDCOMPUTER -> "Laut Bordcomputer – genau ab zwei Volltankungen";
+            case SCHAETZUNG -> "Schätzung – genau ab zwei Volltankungen";
+            case UNBEKANNT -> "";
+        };
         autoProKmDetail.setText(grundlage);
         verbrauchDetail.setText(grundlage);
         if (!proKm.isPresent()) {
-            hinweis.setText("Für Autokosten pro km braucht es mindestens zwei Tankbelege mit unterschiedlichem km-Stand.");
+            hinweis.setText(Ui.autokostenUnbekanntHinweis(r));
         } else if (standardstrecke == 0) {
             hinweis.setText("Bitte in den Einstellungen die Standardstrecke eintragen – "
                     + "sonst zählen Zugfahrten bei „nur Auto“ mit 0 km.");

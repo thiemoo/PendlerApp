@@ -70,8 +70,15 @@ public final class SqliteRepository implements PendlerRepository, AutoCloseable 
                     CREATE TABLE IF NOT EXISTS einstellung (
                         id                       INTEGER PRIMARY KEY CHECK (id = 1),
                         standardstrecke_km       REAL NOT NULL,
-                        fixkosten_auto_eur_monat REAL NOT NULL)""");
-            st.executeUpdate("INSERT OR IGNORE INTO einstellung VALUES (1, 0, 0)");
+                        fixkosten_auto_eur_monat REAL NOT NULL,
+                        verbrauch_bordcomputer   REAL NOT NULL DEFAULT 0,
+                        spritpreis_eur_liter     REAL NOT NULL DEFAULT 0)""");
+            for (String spalte : List.of("verbrauch_bordcomputer", "spritpreis_eur_liter")) {
+                if (!spalteVorhanden(st, "einstellung", spalte)) {
+                    st.executeUpdate("ALTER TABLE einstellung ADD COLUMN " + spalte + " REAL NOT NULL DEFAULT 0");
+                }
+            }
+            st.executeUpdate("INSERT OR IGNORE INTO einstellung (id, standardstrecke_km, fixkosten_auto_eur_monat) VALUES (1, 0, 0)");
         }
     }
 
@@ -166,15 +173,17 @@ public final class SqliteRepository implements PendlerRepository, AutoCloseable 
 
     @Override
     public Einstellungen ladeEinstellungen() {
-        List<Einstellungen> e = abfrage("SELECT standardstrecke_km, fixkosten_auto_eur_monat FROM einstellung WHERE id = 1",
-                rs -> new Einstellungen(rs.getDouble(1), rs.getDouble(2)));
+        List<Einstellungen> e = abfrage("SELECT standardstrecke_km, fixkosten_auto_eur_monat, verbrauch_bordcomputer, "
+                        + "spritpreis_eur_liter FROM einstellung WHERE id = 1",
+                rs -> new Einstellungen(rs.getDouble(1), rs.getDouble(2), rs.getDouble(3), rs.getDouble(4)));
         return e.isEmpty() ? Einstellungen.STANDARD : e.get(0);
     }
 
     @Override
     public void speichere(Einstellungen e) {
-        aendern("UPDATE einstellung SET standardstrecke_km = ?, fixkosten_auto_eur_monat = ? WHERE id = 1",
-                e.standardstreckeKm(), e.fixkostenAutoEurMonat());
+        aendern("UPDATE einstellung SET standardstrecke_km = ?, fixkosten_auto_eur_monat = ?, verbrauch_bordcomputer = ?, "
+                        + "spritpreis_eur_liter = ? WHERE id = 1",
+                e.standardstreckeKm(), e.fixkostenAutoEurMonat(), e.verbrauchBordcomputerL100(), e.spritpreisEurProLiter());
     }
 
     @Override

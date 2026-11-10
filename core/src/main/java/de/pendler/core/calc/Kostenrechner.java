@@ -1,5 +1,6 @@
 package de.pendler.core.calc;
 
+import de.pendler.core.model.Einstellungen;
 import de.pendler.core.model.Fahrt;
 import de.pendler.core.model.Tankbeleg;
 import de.pendler.core.model.Ticketpreis;
@@ -15,40 +16,86 @@ import java.util.stream.Stream;
 /**
  * Rechnet aus Belegen, Fahrten und Ticketpreisen die Monatskosten.
  *
- * <p>Verbrauch und Autokosten pro km, Belege nach km-Stand sortiert:
- * <ul>
- *   <li><b>Exakt</b>, sobald es zwei Volltankungen gibt: von der ersten bis zur letzten Volltankung.
+ * <p>Verbrauch und Autokosten pro km, in dieser Reihenfolge (siehe {@link Grundlage}):
+ * <ol>
+ *   <li><b>Volltankungen</b>, sobald es zwei gibt: von der ersten bis zur letzten Volltankung (nach km-Stand).
  *       Dann ist der Tank an beiden Enden gleich voll, alles dazwischen Getankte (auch Teilfüllungen)
  *       ist genau der verfahrene Sprit. Belege nach der letzten Volltankung warten auf die nächste.</li>
+ *   <li><b>Bordcomputer</b>, wenn in den Einstellungen ein Verbrauch steht: Verbrauch × Spritpreis.
+ *       Spritpreis vom neuesten Tankbeleg, ohne Beleg der Startwert aus den Einstellungen.</li>
  *   <li><b>Schätzung</b> sonst: vom ersten bis zum letzten Beleg. Der unbekannte Tankstand macht
  *       höchstens eine Tankfüllung Fehler aus, der mit jedem km kleiner wird.</li>
- * </ul>
+ * </ol>
  * Liter und Beträge zählen jeweils ab dem Beleg nach dem Startbeleg, denn der Sprit des
  * Startbelegs wurde vor dessen km-Stand verfahren.
  */
 public final class Kostenrechner {
 
-    /** Grundlage der Verbrauchsrechnung: km zwischen Start- und Endbeleg und der Sprit dazwischen. */
+    /** Woher Verbrauch und Autokosten pro km kommen. */
+    public enum Grundlage {
+        /** Genau: zwischen zwei Volltankungen. */
+        VOLLTANKUNGEN,
+        /** Startwert laut Bordcomputer, bis es zwei Volltankungen gibt. */
+        BORDCOMPUTER,
+        /** Über alle Belege, ohne bekannten Tankstand. */
+        SCHAETZUNG,
+        /** Nichts bekannt. */
+        UNBEKANNT
+    }
+
+    /** km zwischen Start- und Endbeleg und der Sprit dazwischen. */
     private record Basis(int deltaKm, double liter, double euro, boolean exakt) {
     }
 
     private final List<Tankbeleg> belege;
     private final List<Fahrt> fahrten;
     private final List<Ticketpreis> preiseNachDatum;
-    private final Basis basis; // null = zu wenige Belege
     private final double standardstreckeKm;
+    private final Grundlage grundlage;
+    private final OptionalDouble verbrauch;
+    private final OptionalDouble proKm;
 
     /**
-     * @param standardstreckeKm Strecke, die eine Zugfahrt mit dem Auto gewesen wäre.
-     *                          Zugfahrten haben keine eigenen km; für „nur Auto“ zählt jede mit dieser Strecke.
+     * @param einstellungen Standardstrecke (für Zugfahrten bei „nur Auto“, denn Zugfahrten haben keine km)
+     *                      sowie die Startwerte Bordcomputer-Verbrauch und Spritpreis
      */
     public Kostenrechner(List<Tankbeleg> belege, List<Fahrt> fahrten, List<Ticketpreis> ticketpreise,
-                         double standardstreckeKm) {
-        this.standardstreckeKm = standardstreckeKm;
+                         Einstellungen einstellungen) {
+        this.standardstreckeKm = einstellungen.standardstreckeKm();
         this.belege = List.copyOf(belege);
         this.fahrten = List.copyOf(fahrten);
         this.preiseNachDatum = ticketpreise.stream().sorted(Comparator.comparing(Ticketpreis::gueltigAb)).toList();
-        this.basis = basisBerechnen(belege.stream().sorted(Comparator.comparingInt(Tankbeleg::kmStand)).toList());
+
+        Basis basis = basisBerechnen(belege.stream().sorted(Comparator.comparingInt(Tankbeleg::kmStand)).toList());
+        double bordcomputer = einstellungen.verbrauchBordcomputerL100();
+        OptionalDouble literpreis = aktuellerLiterpreis(einstellungen);
+
+        if (basis != null && basis.exakt()) {
+            grundlage = Grundlage.VOLLTANKUNGEN;
+            verbrauch = OptionalDouble.of(basis.liter() / basis.deltaKm() * 100);
+            proKm = OptionalDouble.of(basis.euro() / basis.deltaKm());
+        } else if (bordcomputer > 0) {
+            grundlage = Grundlage.BORDCOMPUTER;
+            verbrauch = OptionalDouble.of(bordcomputer);
+            proKm = literpreis.isPresent() ? OptionalDouble.of(bordcomputer / 100 * literpreis.getAsDouble())
+                    : OptionalDouble.empty();
+        } else if (basis != null) {
+            grundlage = Grundlage.SCHAETZUNG;
+            verbrauch = OptionalDouble.of(basis.liter() / basis.deltaKm() * 100);
+            proKm = OptionalDouble.of(basis.euro() / basis.deltaKm());
+        } else {
+            grundlage = Grundlage.UNBEKANNT;
+            verbrauch = OptionalDouble.empty();
+            proKm = OptionalDouble.empty();
+        }
+    }
+
+    /** €/Liter vom neuesten Tankbeleg (nach Datum, dann km-Stand), sonst der Startwert, sonst leer. */
+    private OptionalDouble aktuellerLiterpreis(Einstellungen e) {
+        return belege.stream()
+                .max(Comparator.comparing(Tankbeleg::datum).thenComparingInt(Tankbeleg::kmStand))
+                .map(b -> OptionalDouble.of(b.preisProLiter()))
+                .orElse(e.spritpreisEurProLiter() > 0 ? OptionalDouble.of(e.spritpreisEurProLiter()) : OptionalDouble.empty());
     }
 
     private static Basis basisBerechnen(List<Tankbeleg> b) {
@@ -79,19 +126,18 @@ public final class Kostenrechner {
         return new Basis(b.get(ende).kmStand() - b.get(start).kmStand(), liter, euro, exakt);
     }
 
-    /** Verbrauch (l/100 km) = Liter / Δ km-Stand × 100. Leer bei weniger als zwei Belegen. */
+    /** Verbrauch in l/100 km, leer wenn unbekannt. */
     public OptionalDouble verbrauchLiterPro100Km() {
-        return basis == null ? OptionalDouble.empty() : OptionalDouble.of(basis.liter() / basis.deltaKm() * 100);
+        return verbrauch;
     }
 
-    /** Autokosten pro km = Summe Tankbelege / Δ km-Stand. Leer bei weniger als zwei Belegen. */
+    /** Autokosten pro km, leer wenn unbekannt (z. B. Bordcomputer-Wert, aber noch kein Spritpreis). */
     public OptionalDouble autokostenProKm() {
-        return basis == null ? OptionalDouble.empty() : OptionalDouble.of(basis.euro() / basis.deltaKm());
+        return proKm;
     }
 
-    /** true, wenn Verbrauch und €/km zwischen zwei Volltankungen gerechnet sind; false bei Schätzung oder unbekannt. */
-    public boolean verbrauchExakt() {
-        return basis != null && basis.exakt();
+    public Grundlage grundlage() {
+        return grundlage;
     }
 
     /**
@@ -119,7 +165,6 @@ public final class Kostenrechner {
                 zugFahrten++;
             }
         }
-        OptionalDouble proKm = autokostenProKm();
         double kmPreis = proKm.orElse(0);
         double ticket = ticketpreisFuer(monat);
         double zugStreckeMitAuto = zugFahrten * standardstreckeKm;

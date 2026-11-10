@@ -68,14 +68,15 @@ public final class UebersichtAnsicht implements Ansicht {
     public void aktualisieren() {
         List<Tankbeleg> belege = repo.alleTankbelege();
         List<Fahrt> fahrten = repo.alleFahrten();
-        double standardstrecke = repo.ladeEinstellungen().standardstreckeKm();
-        Kostenrechner rechner = new Kostenrechner(belege, fahrten, repo.alleTicketpreise(), standardstrecke);
+        var einstellungen = repo.ladeEinstellungen();
+        double standardstrecke = einstellungen.standardstreckeKm();
+        Kostenrechner rechner = new Kostenrechner(belege, fahrten, repo.alleTicketpreise(), einstellungen);
         YearMonth monat = YearMonth.now();
         Monatsauswertung m = rechner.auswerten(monat);
 
         titel.setText("Übersicht – " + Ui.monat(monat));
         if (!m.autokostenBekannt() && m.gesamtFahrten() > 0) {
-            hinweis.setText("Autokosten pro km sind noch unbekannt – dafür braucht es mindestens zwei Tankbelege.");
+            hinweis.setText(Ui.autokostenUnbekanntHinweis(rechner));
         } else if (standardstrecke == 0 && m.zugFahrten() > 0) {
             hinweis.setText("Bitte in den Einstellungen die Standardstrecke eintragen – "
                     + "sonst zählen Zugfahrten bei „nur Auto“ mit 0 km.");

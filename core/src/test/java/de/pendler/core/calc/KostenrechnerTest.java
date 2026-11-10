@@ -1,5 +1,6 @@
 package de.pendler.core.calc;
 
+import de.pendler.core.model.Einstellungen;
 import de.pendler.core.model.Fahrt;
 import de.pendler.core.model.Tankbeleg;
 import de.pendler.core.model.Ticketpreis;
@@ -29,8 +30,8 @@ class KostenrechnerTest {
         var r = new Kostenrechner(List.of(
                 beleg("2026-10-01", 80, 45, 10_000),
                 teil("2026-10-10", 36, 20, 10_500),
-                beleg("2026-10-20", 90, 50, 11_000)), List.of(), List.of(), 0);
-        assertTrue(r.verbrauchExakt());
+                beleg("2026-10-20", 90, 50, 11_000)), List.of(), List.of(), Einstellungen.STANDARD);
+        assertEquals(Kostenrechner.Grundlage.VOLLTANKUNGEN, r.grundlage());
         assertEquals(7.0, r.verbrauchLiterPro100Km().getAsDouble(), EPS);  // (20 + 50) l / 1000 km
         assertEquals(126.0 / 1000, r.autokostenProKm().getAsDouble(), EPS);
     }
@@ -40,8 +41,8 @@ class KostenrechnerTest {
         var r = new Kostenrechner(List.of(
                 beleg("2026-10-01", 80, 45, 10_000),
                 beleg("2026-10-20", 126, 70, 11_000),
-                teil("2026-10-25", 18, 10, 11_500)), List.of(), List.of(), 0);
-        assertTrue(r.verbrauchExakt());
+                teil("2026-10-25", 18, 10, 11_500)), List.of(), List.of(), Einstellungen.STANDARD);
+        assertEquals(Kostenrechner.Grundlage.VOLLTANKUNGEN, r.grundlage());
         assertEquals(7.0, r.verbrauchLiterPro100Km().getAsDouble(), EPS);
     }
 
@@ -49,14 +50,14 @@ class KostenrechnerTest {
     void ohneZweiVolltankungenWirdGeschaetzt() {
         var r = new Kostenrechner(List.of(
                 beleg("2026-10-01", 80, 45, 10_000),
-                teil("2026-10-10", 36, 20, 10_500)), List.of(), List.of(), 0);
-        assertFalse(r.verbrauchExakt());
+                teil("2026-10-10", 36, 20, 10_500)), List.of(), List.of(), Einstellungen.STANDARD);
+        assertEquals(Kostenrechner.Grundlage.SCHAETZUNG, r.grundlage());
         assertEquals(4.0, r.verbrauchLiterPro100Km().getAsDouble(), EPS);
 
         var nurTeil = new Kostenrechner(List.of(
                 teil("2026-10-01", 30, 20, 10_000),
-                teil("2026-10-10", 36, 20, 10_400)), List.of(), List.of(), 0);
-        assertFalse(nurTeil.verbrauchExakt());
+                teil("2026-10-10", 36, 20, 10_400)), List.of(), List.of(), Einstellungen.STANDARD);
+        assertEquals(Kostenrechner.Grundlage.SCHAETZUNG, nurTeil.grundlage());
         assertEquals(5.0, nurTeil.verbrauchLiterPro100Km().getAsDouble(), EPS);
     }
 
@@ -70,7 +71,7 @@ class KostenrechnerTest {
 
     @Test
     void ohneZweiBelegeSindAutokostenUnbekannt() {
-        var r = new Kostenrechner(List.of(beleg("2026-10-01", 70, 40, 10_000)), List.of(), List.of(), 0);
+        var r = new Kostenrechner(List.of(beleg("2026-10-01", 70, 40, 10_000)), List.of(), List.of(), Einstellungen.STANDARD);
         assertTrue(r.autokostenProKm().isEmpty());
         assertTrue(r.verbrauchLiterPro100Km().isEmpty());
         assertFalse(r.auswerten(YearMonth.of(2026, 10)).autokostenBekannt());
@@ -81,7 +82,7 @@ class KostenrechnerTest {
         var r = new Kostenrechner(List.of(
                 beleg("2026-10-20", 60, 35, 10_700),  // Reihenfolge egal, sortiert wird nach km
                 beleg("2026-10-01", 99, 99, 10_000),
-                beleg("2026-10-10", 40, 25, 10_300)), List.of(), List.of(), 0);
+                beleg("2026-10-10", 40, 25, 10_300)), List.of(), List.of(), Einstellungen.STANDARD);
         assertEquals(60.0 / 700 * 100, r.verbrauchLiterPro100Km().getAsDouble(), EPS);
         assertEquals(100.0 / 700, r.autokostenProKm().getAsDouble(), EPS);
     }
@@ -90,7 +91,7 @@ class KostenrechnerTest {
     void ticketpreisNimmtDenDamalsGueltigenPreis() {
         var r = new Kostenrechner(List.of(), List.of(), List.of(
                 preis("2026-01-01", 43),
-                preis("2025-01-01", 38.47)), 0);
+                preis("2025-01-01", 38.47)), Einstellungen.STANDARD);
         assertEquals(0, r.ticketpreisFuer(YearMonth.of(2024, 12)), EPS);
         assertEquals(38.47, r.ticketpreisFuer(YearMonth.of(2025, 6)), EPS);
         assertEquals(43, r.ticketpreisFuer(YearMonth.of(2026, 1)), EPS);
@@ -99,7 +100,7 @@ class KostenrechnerTest {
 
     @Test
     void preisAbMonatsmitteGiltSchonFuerDiesenMonat() {
-        var r = new Kostenrechner(List.of(), List.of(), List.of(preis("2026-03-15", 43)), 0);
+        var r = new Kostenrechner(List.of(), List.of(), List.of(preis("2026-03-15", 43)), Einstellungen.STANDARD);
         assertEquals(0, r.ticketpreisFuer(YearMonth.of(2026, 2)), EPS);
         assertEquals(43, r.ticketpreisFuer(YearMonth.of(2026, 3)), EPS);
     }
@@ -114,7 +115,7 @@ class KostenrechnerTest {
                         fahrt("2026-11-04", Verkehrsmittel.AUTO, 40),
                         fahrt("2026-10-31", Verkehrsmittel.AUTO, 999)),  // anderer Monat
                 List.of(preis("2026-01-01", 43)),
-                50);  // Standardstrecke: so weit wäre die Zugfahrt mit dem Auto
+                Einstellungen.mitStandardstrecke(50));  // Standardstrecke: so weit wäre die Zugfahrt mit dem Auto
 
         Monatsauswertung m = r.auswerten(YearMonth.of(2026, 11));
         assertTrue(m.autokostenBekannt());
@@ -141,7 +142,7 @@ class KostenrechnerTest {
     void alleMonateLaufenVomErstenEintragBisHeute() {
         var r = new Kostenrechner(List.of(),
                 List.of(fahrt("2026-09-10", Verkehrsmittel.ZUG, 30)),
-                List.of(preis("2026-08-01", 43)), 0);
+                List.of(preis("2026-08-01", 43)), Einstellungen.STANDARD);
         List<Monatsauswertung> monate = r.alleMonate(YearMonth.of(2026, 11));
         assertEquals(List.of(YearMonth.of(2026, 8), YearMonth.of(2026, 9), YearMonth.of(2026, 10), YearMonth.of(2026, 11)),
                 monate.stream().map(Monatsauswertung::monat).toList());
@@ -150,7 +151,7 @@ class KostenrechnerTest {
 
     @Test
     void ohneDatenGibtEsKeineMonate() {
-        assertTrue(new Kostenrechner(List.of(), List.of(), List.of(), 0).alleMonate(YearMonth.of(2026, 11)).isEmpty());
+        assertTrue(new Kostenrechner(List.of(), List.of(), List.of(), Einstellungen.STANDARD).alleMonate(YearMonth.of(2026, 11)).isEmpty());
     }
 
     @Test
@@ -165,5 +166,50 @@ class KostenrechnerTest {
         assertEquals("", new Fahrt(null, LocalDate.now(), Verkehrsmittel.AUTO, 10, null).notiz());
         assertFalse(new Fahrt(null, LocalDate.now(), Verkehrsmittel.AUTO, 10, "   ").hatNotiz());
         assertEquals("Hochschule", new Fahrt(null, LocalDate.now(), Verkehrsmittel.ZUG, 10, "  Hochschule ").notiz());
+    }
+
+    // ---------- Startwerte laut Bordcomputer ----------
+
+    private static final Einstellungen BORDCOMPUTER_6_5 = new Einstellungen(40, 0, 6.5, 1.80);
+
+    @Test
+    void ohneBelegeRechnetBordcomputerMitStartSpritpreis() {
+        var r = new Kostenrechner(List.of(), List.of(fahrt("2026-11-02", Verkehrsmittel.AUTO, 100)), List.of(), BORDCOMPUTER_6_5);
+        assertEquals(Kostenrechner.Grundlage.BORDCOMPUTER, r.grundlage());
+        assertEquals(6.5, r.verbrauchLiterPro100Km().getAsDouble(), EPS);
+        assertEquals(0.065 * 1.80, r.autokostenProKm().getAsDouble(), EPS);
+        assertEquals(6.5 * 1.80, r.auswerten(YearMonth.of(2026, 11)).autokosten(), EPS);  // 100 km
+    }
+
+    @Test
+    void sobaldEsEinenBelegGibtZaehltDessenSpritpreis() {
+        var r = new Kostenrechner(List.of(
+                beleg("2026-10-01", 80, 40, 10_000),           // 2,00 €/l
+                teil("2026-11-03", 39, 20, 10_400)),            // 1,95 €/l – neuester Beleg
+                List.of(), List.of(), BORDCOMPUTER_6_5);
+        assertEquals(Kostenrechner.Grundlage.BORDCOMPUTER, r.grundlage());  // Bordcomputer schlägt die Schätzung
+        assertEquals(0.065 * 1.95, r.autokostenProKm().getAsDouble(), EPS);
+    }
+
+    @Test
+    void zweiVolltankungenLoesenDenBordcomputerAb() {
+        var r = new Kostenrechner(List.of(
+                beleg("2026-10-01", 80, 45, 10_000),
+                beleg("2026-10-20", 126, 70, 11_000)), List.of(), List.of(), BORDCOMPUTER_6_5);
+        assertEquals(Kostenrechner.Grundlage.VOLLTANKUNGEN, r.grundlage());
+        assertEquals(7.0, r.verbrauchLiterPro100Km().getAsDouble(), EPS);
+    }
+
+    @Test
+    void bordcomputerOhneSpritpreisKenntVerbrauchAberKeineKosten() {
+        var r = new Kostenrechner(List.of(), List.of(), List.of(), new Einstellungen(40, 0, 6.5, 0));
+        assertEquals(6.5, r.verbrauchLiterPro100Km().getAsDouble(), EPS);
+        assertTrue(r.autokostenProKm().isEmpty());
+    }
+
+    @Test
+    void unplausibleStartwerteWerdenAbgelehnt() {
+        assertThrows(IllegalArgumentException.class, () -> new Einstellungen(40, 0, 65, 0));   // 65 l/100 km
+        assertThrows(IllegalArgumentException.class, () -> new Einstellungen(40, 0, 0, 179)); // Cent statt Euro
     }
 }

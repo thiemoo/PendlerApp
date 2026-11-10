@@ -36,6 +36,8 @@ Die Daten liegen in `~/.pendlerapp/pendler.db` (SQLite). Andere Datei: JVM-Optio
 - **Verbrauch und €/km:** Belege nach km-Stand sortiert, jeder Beleg ist „voll“ oder „teil“ getankt.
   - **Genau** ab zwei Volltankungen: von der ersten bis zur letzten Volltankung. Teilfüllungen dazwischen
     zählen voll mit; Teilfüllungen nach der letzten Volltankung warten auf die nächste.
+  - **Bordcomputer** sonst, wenn in den Einstellungen ein Verbrauch steht: Verbrauch × Spritpreis
+    (Preis vom neuesten Tankbeleg, ohne Beleg der Start-Spritpreis aus den Einstellungen).
   - **Schätzung** sonst: vom ersten bis zum letzten Beleg. Fehler höchstens eine Tankfüllung, wird mit jedem km kleiner.
   - Liter und Beträge zählen jeweils ab dem Beleg nach dem Startbeleg (dessen Sprit wurde vorher verfahren).
   - Unter zwei Belegen sind Verbrauch und €/km unbekannt (Anzeige „–“).

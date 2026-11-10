@@ -1,5 +1,6 @@
 package de.pendler.desktop.view;
 
+import de.pendler.core.calc.Kostenrechner;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.scene.control.Alert;
 import javafx.scene.control.ButtonType;
@@ -73,6 +74,11 @@ final class Ui {
         }
     }
 
+    /** Wie {@link #zahlLesen}, aber ein leeres Feld zählt als 0 („nicht angegeben“). */
+    static double optionaleZahlLesen(TextField feld, String name) {
+        return feld.getText() == null || feld.getText().isBlank() ? 0 : zahlLesen(feld, name);
+    }
+
     static int ganzzahlLesen(TextField feld, String name) {
         double d = zahlLesen(feld, name);
         if (d != Math.rint(d)) throw new IllegalArgumentException(name + " muss eine ganze Zahl sein");
@@ -108,6 +114,16 @@ final class Ui {
             }
         });
         return p;
+    }
+
+    /** Was fehlt, damit Autokosten pro km berechnet werden können. */
+    static String autokostenUnbekanntHinweis(Kostenrechner r) {
+        if (r.grundlage() == Kostenrechner.Grundlage.BORDCOMPUTER) {
+            return "Für die Autokosten fehlt noch ein Spritpreis – einen Tankbeleg erfassen "
+                    + "oder in den Einstellungen einen Spritpreis eintragen.";
+        }
+        return "Autokosten pro km sind noch unbekannt – in den Einstellungen den Verbrauch laut Bordcomputer "
+                + "eintragen oder zwei Tankbelege erfassen.";
     }
 
     static void fehler(Exception e) {
