@@ -54,7 +54,11 @@ public final class SqliteRepository implements PendlerRepository, AutoCloseable 
                         id             INTEGER PRIMARY KEY AUTOINCREMENT,
                         datum          TEXT NOT NULL,
                         verkehrsmittel TEXT NOT NULL CHECK (verkehrsmittel IN ('AUTO', 'ZUG')),
-                        km             REAL NOT NULL)""");
+                        km             REAL NOT NULL,
+                        notiz          TEXT NOT NULL DEFAULT '')""");
+            if (!spalteVorhanden(st, "fahrt", "notiz")) {
+                st.executeUpdate("ALTER TABLE fahrt ADD COLUMN notiz TEXT NOT NULL DEFAULT ''");
+            }
             st.executeUpdate("""
                     CREATE TABLE IF NOT EXISTS ticketpreis (
                         id         INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -109,19 +113,20 @@ public final class SqliteRepository implements PendlerRepository, AutoCloseable 
 
     @Override
     public List<Fahrt> alleFahrten() {
-        return abfrage("SELECT id, datum, verkehrsmittel, km FROM fahrt ORDER BY datum DESC, id DESC",
-                rs -> new Fahrt(rs.getLong(1), LocalDate.parse(rs.getString(2)), Verkehrsmittel.valueOf(rs.getString(3)), rs.getDouble(4)));
+        return abfrage("SELECT id, datum, verkehrsmittel, km, notiz FROM fahrt ORDER BY datum DESC, id DESC",
+                rs -> new Fahrt(rs.getLong(1), LocalDate.parse(rs.getString(2)), Verkehrsmittel.valueOf(rs.getString(3)),
+                        rs.getDouble(4), rs.getString(5)));
     }
 
     @Override
     public Fahrt speichere(Fahrt f) {
         if (f.id() == null) {
-            long id = einfuegen("INSERT INTO fahrt (datum, verkehrsmittel, km) VALUES (?, ?, ?)",
-                    f.datum().toString(), f.verkehrsmittel().name(), f.km());
+            long id = einfuegen("INSERT INTO fahrt (datum, verkehrsmittel, km, notiz) VALUES (?, ?, ?, ?)",
+                    f.datum().toString(), f.verkehrsmittel().name(), f.km(), f.notiz());
             return f.withId(id);
         }
-        aendern("UPDATE fahrt SET datum = ?, verkehrsmittel = ?, km = ? WHERE id = ?",
-                f.datum().toString(), f.verkehrsmittel().name(), f.km(), f.id());
+        aendern("UPDATE fahrt SET datum = ?, verkehrsmittel = ?, km = ?, notiz = ? WHERE id = ?",
+                f.datum().toString(), f.verkehrsmittel().name(), f.km(), f.notiz(), f.id());
         return f;
     }
 

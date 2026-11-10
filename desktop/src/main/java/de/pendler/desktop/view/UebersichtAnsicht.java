@@ -112,7 +112,8 @@ public final class UebersichtAnsicht implements Ansicht {
         }
         for (Fahrt f : fahrten) {
             eintraege.add(new Eintrag(f.datum(), f.id(), Ui.datum(f.datum()) + "   Fahrt   "
-                    + f.verkehrsmittel().anzeigename() + " · " + Ui.km(f.km())));
+                    + f.verkehrsmittel().anzeigename() + " · " + Ui.km(f.km())
+                    + (f.hatNotiz() ? " · „" + f.notiz() + "“" : "")));
         }
         letzte.getItems().setAll(eintraege.stream()
                 .sorted(Comparator.comparing(Eintrag::datum).thenComparing(Eintrag::id).reversed())

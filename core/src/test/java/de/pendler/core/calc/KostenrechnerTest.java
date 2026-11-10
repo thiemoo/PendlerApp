@@ -61,7 +61,7 @@ class KostenrechnerTest {
     }
 
     private static Fahrt fahrt(String datum, Verkehrsmittel vm, double km) {
-        return new Fahrt(null, LocalDate.parse(datum), vm, km);
+        return new Fahrt(null, LocalDate.parse(datum), vm, km, "");
     }
 
     private static Ticketpreis preis(String ab, double eur) {
@@ -151,6 +151,13 @@ class KostenrechnerTest {
     void ungueltigeEingabenWerdenAbgelehnt() {
         assertThrows(IllegalArgumentException.class, () -> beleg("2026-11-01", 0, 30, 100));
         assertThrows(IllegalArgumentException.class, () -> fahrt("2026-11-01", Verkehrsmittel.AUTO, 0));
-        assertThrows(NullPointerException.class, () -> new Fahrt(null, LocalDate.now(), null, 10));
+        assertThrows(NullPointerException.class, () -> new Fahrt(null, LocalDate.now(), null, 10, ""));
+    }
+
+    @Test
+    void notizIstOptionalUndWirdGetrimmt() {
+        assertEquals("", new Fahrt(null, LocalDate.now(), Verkehrsmittel.AUTO, 10, null).notiz());
+        assertFalse(new Fahrt(null, LocalDate.now(), Verkehrsmittel.AUTO, 10, "   ").hatNotiz());
+        assertEquals("Hochschule", new Fahrt(null, LocalDate.now(), Verkehrsmittel.ZUG, 10, "  Hochschule ").notiz());
     }
 }

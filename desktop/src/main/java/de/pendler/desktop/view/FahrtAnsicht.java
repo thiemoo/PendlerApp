@@ -5,6 +5,7 @@ import de.pendler.core.model.Verkehrsmittel;
 import de.pendler.core.repo.PendlerRepository;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
+import javafx.scene.control.ComboBox;
 import javafx.scene.control.DatePicker;
 import javafx.scene.control.Label;
 import javafx.scene.control.RadioButton;
@@ -17,6 +18,9 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 
 import java.time.LocalDate;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 /** Formular für Fahrten (Standardstrecke vorausgefüllt), darunter die Liste aller Fahrten. */
 public final class FahrtAnsicht implements Ansicht {
@@ -28,6 +32,7 @@ public final class FahrtAnsicht implements Ansicht {
     private final RadioButton auto = new RadioButton("Auto");
     private final RadioButton zug = new RadioButton("Zug");
     private final TextField km = new TextField();
+    private final ComboBox<String> notiz = new ComboBox<>();
     private final Button speichern = new Button("Fahrt speichern");
     private final Button neu = new Button("Neu");
     private final Button loeschen = new Button("Löschen");
@@ -42,19 +47,24 @@ public final class FahrtAnsicht implements Ansicht {
         auto.setUserData(Verkehrsmittel.AUTO);
         zug.setUserData(Verkehrsmittel.ZUG);
         km.setPromptText("Strecke in km");
+        notiz.setEditable(true);
+        notiz.setPromptText("optional, z. B. Hochschule, Arbeit, Kinder bringen");
+        notiz.setPrefWidth(320);
 
         GridPane form = Ui.formular();
         form.addRow(0, new Label("Datum"), datum);
         form.addRow(1, new Label("Verkehrsmittel"), new HBox(16, auto, zug));
         form.addRow(2, new Label("Strecke (km)"), km);
+        form.addRow(3, new Label("Notiz"), notiz);
         speichern.getStyleClass().add("primaer");
         speichern.setDefaultButton(true);
         loeschen.getStyleClass().add("gefahr");
-        form.add(new HBox(8, speichern, neu, loeschen), 1, 3);
+        form.add(new HBox(8, speichern, neu, loeschen), 1, 4);
 
         tabelle.getColumns().add(Ui.spalte("Datum", f -> Ui.datum(f.datum())));
         tabelle.getColumns().add(Ui.spalte("Verkehrsmittel", f -> f.verkehrsmittel().anzeigename()));
         tabelle.getColumns().add(Ui.spalte("Strecke", f -> Ui.km(f.km())));
+        tabelle.getColumns().add(Ui.spalte("Notiz", Fahrt::notiz));
         tabelle.getSelectionModel().selectedItemProperty().addListener((o, alt, f) -> {
             if (f != null) bearbeiten(f);
         });
@@ -77,7 +87,9 @@ public final class FahrtAnsicht implements Ansicht {
             if (mittel.getSelectedToggle() == null) throw new IllegalArgumentException("Bitte Auto oder Zug wählen");
             Verkehrsmittel vm = (Verkehrsmittel) mittel.getSelectedToggle().getUserData();
             Verkehrsmittel zuletzt = vm;
-            repo.speichere(new Fahrt(bearbeiteId, Ui.datumLesen(datum), vm, Ui.zahlLesen(km, "Strecke")));
+            // Editierbare ComboBox: getippten Text direkt aus dem Editor lesen (getValue kommt erst nach Enter)
+            repo.speichere(new Fahrt(bearbeiteId, Ui.datumLesen(datum), vm, Ui.zahlLesen(km, "Strecke"),
+                    notiz.getEditor().getText()));
             leeren();
             // Für die nächste Eingabe das zuletzt gewählte Verkehrsmittel behalten
             (zuletzt == Verkehrsmittel.AUTO ? auto : zug).setSelected(true);
@@ -100,6 +112,8 @@ public final class FahrtAnsicht implements Ansicht {
         datum.setValue(f.datum());
         (f.verkehrsmittel() == Verkehrsmittel.AUTO ? auto : zug).setSelected(true);
         km.setText(Ui.zahl(f.km(), 1));
+        notiz.setValue(f.notiz());
+        notiz.getEditor().setText(f.notiz());
         speichern.setText("Änderung speichern");
         loeschen.setDisable(false);
     }
@@ -108,6 +122,8 @@ public final class FahrtAnsicht implements Ansicht {
         bearbeiteId = null;
         datum.setValue(LocalDate.now());
         standardstreckeEintragen();
+        notiz.setValue(null);
+        notiz.getEditor().clear();
         speichern.setText("Fahrt speichern");
         loeschen.setDisable(true);
         tabelle.getSelectionModel().clearSelection();
@@ -126,6 +142,21 @@ public final class FahrtAnsicht implements Ansicht {
     @Override
     public void aktualisieren() {
         if (bearbeiteId == null) standardstreckeEintragen();
-        tabelle.getItems().setAll(repo.alleFahrten());
+        List<Fahrt> fahrten = repo.alleFahrten();
+        tabelle.getItems().setAll(fahrten);
+        notizVorschlaegeSetzen(fahrten);
+    }
+
+    /** Bisherige Notizen als Auswahl, die häufigsten zuerst. */
+    private void notizVorschlaegeSetzen(List<Fahrt> fahrten) {
+        Map<String, Long> haeufigkeit = fahrten.stream()
+                .filter(Fahrt::hatNotiz)
+                .collect(Collectors.groupingBy(Fahrt::notiz, Collectors.counting()));
+        String getippt = notiz.getEditor().getText();
+        notiz.getItems().setAll(haeufigkeit.entrySet().stream()
+                .sorted(Map.Entry.<String, Long>comparingByValue().reversed().thenComparing(Map.Entry.comparingByKey()))
+                .map(Map.Entry::getKey)
+                .toList());
+        notiz.getEditor().setText(getippt); // setAll darf den Editor-Text nicht überschreiben
     }
 }
