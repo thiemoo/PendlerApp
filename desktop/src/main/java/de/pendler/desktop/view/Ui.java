@@ -9,7 +9,9 @@ import javafx.scene.control.Label;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
+import javafx.scene.layout.ColumnConstraints;
 import javafx.scene.layout.GridPane;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.util.StringConverter;
 
@@ -157,7 +159,19 @@ final class Ui {
         g.getStyleClass().add("formular");
         g.setHgap(12);
         g.setVgap(8);
+        // Beschriftungen nie kürzen („…“), egal wie breit die rechte Spalte wird
+        ColumnConstraints beschriftung = new ColumnConstraints();
+        beschriftung.setMinWidth(Region.USE_PREF_SIZE);
+        g.getColumnConstraints().addAll(beschriftung, new ColumnConstraints());
         return g;
+    }
+
+    /** Hinweistext innerhalb eines Formulars: umbrechen statt die Eingabefelder auf volle Breite zu ziehen. */
+    static Label formularHinweis(String text) {
+        Label l = hinweis(text);
+        l.setMaxWidth(560);
+        l.setMinHeight(Region.USE_PREF_SIZE);
+        return l;
     }
 
     static Label ueberschrift(String text) {

@@ -65,12 +65,12 @@ public final class EinstellungenAnsicht implements Ansicht {
         GridPane allgemein = Ui.formular();
         allgemein.addRow(0, new Label("Standardstrecke (km)"), standardstrecke);
         allgemein.addRow(1, new Label("Auto-Fixkosten (€/Monat)"), fixkosten);
-        allgemein.add(Ui.hinweis("Versicherung, Steuer, Wartung – fließt ab Version 2 in die Auswertung ein."), 1, 2);
+        allgemein.add(Ui.formularHinweis("Versicherung, Steuer, Wartung – fließt ab Version 2 in die Auswertung ein."), 1, 2);
         bordcomputer.setPromptText("optional, z. B. 6,4");
         spritpreis.setPromptText("optional, z. B. 1,79");
         allgemein.addRow(3, new Label("Verbrauch laut Bordcomputer (l/100 km)"), bordcomputer);
         allgemein.addRow(4, new Label("Spritpreis (€/Liter)"), spritpreis);
-        allgemein.add(Ui.hinweis("Startwerte, damit die Autokosten von Anfang an berechnet werden. Der Bordcomputer-Wert "
+        allgemein.add(Ui.formularHinweis("Startwerte, damit die Autokosten von Anfang an berechnet werden. Der Bordcomputer-Wert "
                 + "gilt, bis es zwei Volltankungen gibt – dann rechnet die App mit deinem echten Verbrauch. "
                 + "Der Spritpreis gilt nur, bis du den ersten Tankbeleg erfasst; danach zählt der Preis vom neuesten Beleg."), 1, 5);
         Button allgemeinSpeichern = new Button("Einstellungen speichern");
