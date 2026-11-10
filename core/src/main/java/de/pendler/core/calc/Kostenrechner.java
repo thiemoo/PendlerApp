@@ -36,8 +36,15 @@ public final class Kostenrechner {
     private final List<Fahrt> fahrten;
     private final List<Ticketpreis> preiseNachDatum;
     private final Basis basis; // null = zu wenige Belege
+    private final double standardstreckeKm;
 
-    public Kostenrechner(List<Tankbeleg> belege, List<Fahrt> fahrten, List<Ticketpreis> ticketpreise) {
+    /**
+     * @param standardstreckeKm Strecke, die eine Zugfahrt mit dem Auto gewesen wäre.
+     *                          Zugfahrten haben keine eigenen km; für „nur Auto“ zählt jede mit dieser Strecke.
+     */
+    public Kostenrechner(List<Tankbeleg> belege, List<Fahrt> fahrten, List<Ticketpreis> ticketpreise,
+                         double standardstreckeKm) {
+        this.standardstreckeKm = standardstreckeKm;
         this.belege = List.copyOf(belege);
         this.fahrten = List.copyOf(fahrten);
         this.preiseNachDatum = ticketpreise.stream().sorted(Comparator.comparing(Ticketpreis::gueltigAb)).toList();
@@ -101,7 +108,7 @@ public final class Kostenrechner {
     }
 
     public Monatsauswertung auswerten(YearMonth monat) {
-        double autoKm = 0, zugKm = 0;
+        double autoKm = 0;
         int autoFahrten = 0, zugFahrten = 0;
         for (Fahrt f : fahrten) {
             if (!YearMonth.from(f.datum()).equals(monat)) continue;
@@ -109,18 +116,18 @@ public final class Kostenrechner {
                 autoKm += f.km();
                 autoFahrten++;
             } else {
-                zugKm += f.km();
                 zugFahrten++;
             }
         }
         OptionalDouble proKm = autokostenProKm();
         double kmPreis = proKm.orElse(0);
         double ticket = ticketpreisFuer(monat);
-        return new Monatsauswertung(monat, autoKm, zugKm, autoFahrten, zugFahrten,
+        double zugStreckeMitAuto = zugFahrten * standardstreckeKm;
+        return new Monatsauswertung(monat, autoKm, autoFahrten, zugFahrten,
                 proKm.isPresent(), kmPreis,
                 autoKm * kmPreis,
                 ticket,
-                (autoKm + zugKm) * kmPreis,
+                (autoKm + zugStreckeMitAuto) * kmPreis,
                 ticket);
     }
 

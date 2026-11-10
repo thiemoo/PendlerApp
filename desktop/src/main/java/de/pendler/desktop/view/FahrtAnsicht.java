@@ -54,7 +54,17 @@ public final class FahrtAnsicht implements Ansicht {
         GridPane form = Ui.formular();
         form.addRow(0, new Label("Datum"), datum);
         form.addRow(1, new Label("Verkehrsmittel"), new HBox(16, auto, zug));
-        form.addRow(2, new Label("Strecke (km)"), km);
+        Label kmLabel = new Label("Strecke (km)");
+        form.addRow(2, kmLabel, km);
+        // Zugfahrten brauchen keine km: Feld nur bei Auto zeigen
+        mittel.selectedToggleProperty().addListener((o, alt, gewaehlt) -> {
+            boolean istAuto = gewaehlt == auto;
+            for (Node n : List.of(kmLabel, km)) {
+                n.setVisible(istAuto);
+                n.setManaged(istAuto);
+            }
+        });
+        auto.setSelected(true);
         form.addRow(3, new Label("Notiz"), notiz);
         speichern.getStyleClass().add("primaer");
         speichern.setDefaultButton(true);
@@ -63,7 +73,7 @@ public final class FahrtAnsicht implements Ansicht {
 
         tabelle.getColumns().add(Ui.spalte("Datum", f -> Ui.datum(f.datum())));
         tabelle.getColumns().add(Ui.spalte("Verkehrsmittel", f -> f.verkehrsmittel().anzeigename()));
-        tabelle.getColumns().add(Ui.spalte("Strecke", f -> Ui.km(f.km())));
+        tabelle.getColumns().add(Ui.spalte("Strecke", f -> f.verkehrsmittel() == Verkehrsmittel.AUTO ? Ui.km(f.km()) : "–"));
         tabelle.getColumns().add(Ui.spalte("Notiz", Fahrt::notiz));
         tabelle.getSelectionModel().selectedItemProperty().addListener((o, alt, f) -> {
             if (f != null) bearbeiten(f);
@@ -77,7 +87,8 @@ public final class FahrtAnsicht implements Ansicht {
         wurzel.getChildren().addAll(
                 Ui.ueberschrift("Fahrt"),
                 Ui.hinweis("Pro Pendeltag eine Fahrt eintragen. Hin und zurück zählt als eine Fahrt, "
-                        + "wenn die Standardstrecke beide Wege enthält."),
+                        + "wenn die Standardstrecke beide Wege enthält. Zugfahrten brauchen keine km – "
+                        + "das Ticket kostet pauschal. Für den Vergleich „nur Auto“ zählt jede Zugfahrt mit der Standardstrecke."),
                 form, tabelle);
         leeren();
     }
@@ -88,8 +99,10 @@ public final class FahrtAnsicht implements Ansicht {
             Verkehrsmittel vm = (Verkehrsmittel) mittel.getSelectedToggle().getUserData();
             Verkehrsmittel zuletzt = vm;
             // Editierbare ComboBox: getippten Text direkt aus dem Editor lesen (getValue kommt erst nach Enter)
-            repo.speichere(new Fahrt(bearbeiteId, Ui.datumLesen(datum), vm, Ui.zahlLesen(km, "Strecke"),
-                    notiz.getEditor().getText()));
+            String text = notiz.getEditor().getText();
+            repo.speichere(vm == Verkehrsmittel.ZUG
+                    ? Fahrt.zug(bearbeiteId, Ui.datumLesen(datum), text)
+                    : new Fahrt(bearbeiteId, Ui.datumLesen(datum), vm, Ui.zahlLesen(km, "Strecke"), text));
             leeren();
             // Für die nächste Eingabe das zuletzt gewählte Verkehrsmittel behalten
             (zuletzt == Verkehrsmittel.AUTO ? auto : zug).setSelected(true);
@@ -111,7 +124,11 @@ public final class FahrtAnsicht implements Ansicht {
         bearbeiteId = f.id();
         datum.setValue(f.datum());
         (f.verkehrsmittel() == Verkehrsmittel.AUTO ? auto : zug).setSelected(true);
-        km.setText(Ui.zahl(f.km(), 1));
+        if (f.verkehrsmittel() == Verkehrsmittel.AUTO) {
+            km.setText(Ui.zahl(f.km(), 1));
+        } else {
+            standardstreckeEintragen(); // falls beim Bearbeiten auf Auto umgestellt wird
+        }
         notiz.setValue(f.notiz());
         notiz.getEditor().setText(f.notiz());
         speichern.setText("Änderung speichern");

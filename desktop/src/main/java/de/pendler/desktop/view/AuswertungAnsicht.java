@@ -30,8 +30,8 @@ public final class AuswertungAnsicht implements Ansicht {
     private final Label verbrauch = new Label();
     private final Label autoProKmDetail = new Label();
     private final Label verbrauchDetail = new Label();
-    private final Label zugProKm = new Label();
-    private final Label zugProKmDetail = new Label();
+    private final Label ticketProFahrt = new Label();
+    private final Label ticketProFahrtDetail = new Label();
     private final BarChart<String, Number> diagramm;
     private final TableView<Monatsauswertung> tabelle = Ui.tabelle();
 
@@ -41,7 +41,7 @@ public final class AuswertungAnsicht implements Ansicht {
         FlowPane karten = new FlowPane(12, 12,
                 karte("Autokosten pro km", autoProKm, autoProKmDetail),
                 karte("Verbrauch", verbrauch, verbrauchDetail),
-                karte("Zug pro km (dieser Monat)", zugProKm, zugProKmDetail));
+                karte("Ticket pro Zugfahrt (dieser Monat)", ticketProFahrt, ticketProFahrtDetail));
 
         CategoryAxis x = new CategoryAxis();
         NumberAxis y = new NumberAxis();
@@ -55,13 +55,13 @@ public final class AuswertungAnsicht implements Ansicht {
 
         tabelle.getColumns().add(Ui.spalte("Monat", m -> Ui.MONAT_KURZ.format(m.monat())));
         tabelle.getColumns().add(Ui.spalte("Auto-km", m -> Ui.km(m.autoKm())));
-        tabelle.getColumns().add(Ui.spalte("Zug-km", m -> Ui.km(m.zugKm())));
-        tabelle.getColumns().add(Ui.spalte("Auto", m -> autoBetrag(m, m.autokosten(), m.autoKm())));
+        tabelle.getColumns().add(Ui.spalte("Zugfahrten", m -> String.valueOf(m.zugFahrten())));
+        tabelle.getColumns().add(Ui.spalte("Auto", m -> autoBetrag(m, m.autokosten(), m.autoFahrten())));
         tabelle.getColumns().add(Ui.spalte("Ticket", m -> Ui.euro(m.ticketpreis())));
-        tabelle.getColumns().add(Ui.spalte("Tatsächlich", m -> autoBetrag(m, m.gesamtkosten(), m.autoKm())));
-        tabelle.getColumns().add(Ui.spalte("Nur Auto", m -> autoBetrag(m, m.nurAuto(), m.gesamtKm())));
+        tabelle.getColumns().add(Ui.spalte("Tatsächlich", m -> autoBetrag(m, m.gesamtkosten(), m.autoFahrten())));
+        tabelle.getColumns().add(Ui.spalte("Nur Auto", m -> autoBetrag(m, m.nurAuto(), m.gesamtFahrten())));
         tabelle.getColumns().add(Ui.spalte("Nur Zug", m -> Ui.euro(m.nurZug())));
-        tabelle.getColumns().add(Ui.spalte("Zug €/km", m -> Ui.euroProKm(m.zugkostenProKm())));
+        tabelle.getColumns().add(Ui.spalte("Ticket/Fahrt", m -> Double.isNaN(m.ticketProZugfahrt()) ? "–" : Ui.euro(m.ticketProZugfahrt())));
         tabelle.setMinHeight(160);
         VBox.setVgrow(tabelle, Priority.ALWAYS);
 
@@ -69,8 +69,8 @@ public final class AuswertungAnsicht implements Ansicht {
     }
 
     /** Beträge mit Autoanteil sind ohne Autokosten pro km nicht aussagekräftig. */
-    private static String autoBetrag(Monatsauswertung m, double betrag, double autoKmImBetrag) {
-        if (!m.autokostenBekannt() && autoKmImBetrag > 0) return "–";
+    private static String autoBetrag(Monatsauswertung m, double betrag, int autofahrtenImBetrag) {
+        if (!m.autokostenBekannt() && autofahrtenImBetrag > 0) return "–";
         return Ui.euro(betrag);
     }
 
@@ -91,7 +91,8 @@ public final class AuswertungAnsicht implements Ansicht {
 
     @Override
     public void aktualisieren() {
-        Kostenrechner r = new Kostenrechner(repo.alleTankbelege(), repo.alleFahrten(), repo.alleTicketpreise());
+        double standardstrecke = repo.ladeEinstellungen().standardstreckeKm();
+        Kostenrechner r = new Kostenrechner(repo.alleTankbelege(), repo.alleFahrten(), repo.alleTicketpreise(), standardstrecke);
         OptionalDouble proKm = r.autokostenProKm();
         OptionalDouble lPro100 = r.verbrauchLiterPro100Km();
         autoProKm.setText(proKm.isPresent() ? Ui.euroProKm(proKm.getAsDouble()) : "–");
@@ -101,12 +102,26 @@ public final class AuswertungAnsicht implements Ansicht {
                 : "Schätzung – genau ab zwei Volltankungen";
         autoProKmDetail.setText(grundlage);
         verbrauchDetail.setText(grundlage);
-        hinweis.setText(proKm.isPresent() ? ""
-                : "Für Autokosten pro km braucht es mindestens zwei Tankbelege mit unterschiedlichem km-Stand.");
+        if (!proKm.isPresent()) {
+            hinweis.setText("Für Autokosten pro km braucht es mindestens zwei Tankbelege mit unterschiedlichem km-Stand.");
+        } else if (standardstrecke == 0) {
+            hinweis.setText("Bitte in den Einstellungen die Standardstrecke eintragen – "
+                    + "sonst zählen Zugfahrten bei „nur Auto“ mit 0 km.");
+        } else {
+            hinweis.setText("„Nur Auto“ rechnet jede Zugfahrt mit der Standardstrecke (" + Ui.km(standardstrecke) + ").");
+        }
 
         Monatsauswertung aktuell = r.auswerten(YearMonth.now());
-        zugProKm.setText(Ui.euroProKm(aktuell.zugkostenProKm()));
-        zugProKmDetail.setText(aktuell.zugFahrten() == 0 ? "Noch keine Zugfahrt" : Ui.euro(aktuell.ticketpreis()) + " / " + Ui.km(aktuell.zugKm()));
+        if (aktuell.zugFahrten() == 0) {
+            ticketProFahrt.setText("–");
+            ticketProFahrtDetail.setText("Noch keine Zugfahrt");
+        } else {
+            ticketProFahrt.setText(Ui.euro(aktuell.ticketProZugfahrt()));
+            String mitAuto = proKm.isPresent() && standardstrecke > 0
+                    ? " · mit Auto " + Ui.euro(standardstrecke * proKm.getAsDouble())
+                    : "";
+            ticketProFahrtDetail.setText(Ui.euro(aktuell.ticketpreis()) + " / " + aktuell.zugFahrten() + " Fahrten" + mitAuto);
+        }
 
         List<Monatsauswertung> monate = r.alleMonate(YearMonth.now());
         tabelle.getItems().setAll(monate.reversed());

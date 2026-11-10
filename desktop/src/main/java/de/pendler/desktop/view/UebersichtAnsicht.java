@@ -4,6 +4,7 @@ import de.pendler.core.calc.Kostenrechner;
 import de.pendler.core.calc.Monatsauswertung;
 import de.pendler.core.model.Fahrt;
 import de.pendler.core.model.Tankbeleg;
+import de.pendler.core.model.Verkehrsmittel;
 import de.pendler.core.repo.PendlerRepository;
 import javafx.scene.Node;
 import javafx.scene.control.Label;
@@ -39,7 +40,7 @@ public final class UebersichtAnsicht implements Ansicht {
         this.repo = repo;
         FlowPane karten = new FlowPane(12, 12,
                 karte("Kosten diesen Monat", kosten, kostenDetail),
-                karte("Anteil Auto / Zug (km)", anteil, anteilDetail),
+                karte("Anteil Auto / Zug (Fahrten)", anteil, anteilDetail),
                 karte("Günstiger wäre", vergleich, vergleichDetail));
         Label letzteTitel = new Label("Letzte Einträge");
         letzteTitel.getStyleClass().add("abschnitt");
@@ -67,27 +68,33 @@ public final class UebersichtAnsicht implements Ansicht {
     public void aktualisieren() {
         List<Tankbeleg> belege = repo.alleTankbelege();
         List<Fahrt> fahrten = repo.alleFahrten();
-        Kostenrechner rechner = new Kostenrechner(belege, fahrten, repo.alleTicketpreise());
+        double standardstrecke = repo.ladeEinstellungen().standardstreckeKm();
+        Kostenrechner rechner = new Kostenrechner(belege, fahrten, repo.alleTicketpreise(), standardstrecke);
         YearMonth monat = YearMonth.now();
         Monatsauswertung m = rechner.auswerten(monat);
 
         titel.setText("Übersicht – " + Ui.monat(monat));
-        hinweis.setText(m.autokostenBekannt() || m.autoKm() == 0 ? ""
-                : "Autokosten pro km sind noch unbekannt – dafür braucht es mindestens zwei Tankbelege.");
+        if (!m.autokostenBekannt() && m.gesamtFahrten() > 0) {
+            hinweis.setText("Autokosten pro km sind noch unbekannt – dafür braucht es mindestens zwei Tankbelege.");
+        } else if (standardstrecke == 0 && m.zugFahrten() > 0) {
+            hinweis.setText("Bitte in den Einstellungen die Standardstrecke eintragen – "
+                    + "sonst zählen Zugfahrten bei „nur Auto“ mit 0 km.");
+        } else {
+            hinweis.setText("");
+        }
 
         kosten.setText(Ui.euro(m.gesamtkosten()));
         kostenDetail.setText("Auto " + Ui.euro(m.autokosten()) + " · Ticket " + Ui.euro(m.ticketpreis()));
 
-        if (m.gesamtKm() == 0) {
+        if (m.gesamtFahrten() == 0) {
             anteil.setText("–");
             anteilDetail.setText("Noch keine Fahrten in diesem Monat");
         } else {
-            anteil.setText(Ui.prozent(m.anteilAuto()) + " / " + Ui.prozent(1 - m.anteilAuto()));
-            anteilDetail.setText(m.autoFahrten() + "× Auto (" + Ui.km(m.autoKm()) + ") · "
-                    + m.zugFahrten() + "× Zug (" + Ui.km(m.zugKm()) + ")");
+            anteil.setText(Ui.prozent(m.anteilAutoFahrten()) + " / " + Ui.prozent(1 - m.anteilAutoFahrten()));
+            anteilDetail.setText(m.autoFahrten() + "× Auto (" + Ui.km(m.autoKm()) + ") · " + m.zugFahrten() + "× Zug");
         }
 
-        if (!m.autokostenBekannt() || m.gesamtKm() == 0) {
+        if (!m.autokostenBekannt() || m.gesamtFahrten() == 0) {
             vergleich.setText("–");
             vergleichDetail.setText("Nur Auto / nur Zug noch nicht berechenbar");
         } else {
@@ -112,7 +119,8 @@ public final class UebersichtAnsicht implements Ansicht {
         }
         for (Fahrt f : fahrten) {
             eintraege.add(new Eintrag(f.datum(), f.id(), Ui.datum(f.datum()) + "   Fahrt   "
-                    + f.verkehrsmittel().anzeigename() + " · " + Ui.km(f.km())
+                    + f.verkehrsmittel().anzeigename()
+                    + (f.verkehrsmittel() == Verkehrsmittel.AUTO ? " · " + Ui.km(f.km()) : "")
                     + (f.hatNotiz() ? " · „" + f.notiz() + "“" : "")));
         }
         letzte.getItems().setAll(eintraege.stream()

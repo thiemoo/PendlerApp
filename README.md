@@ -41,5 +41,8 @@ Die Daten liegen in `~/.pendlerapp/pendler.db` (SQLite). Andere Datei: JVM-Optio
   - Unter zwei Belegen sind Verbrauch und €/km unbekannt (Anzeige „–“).
 - **Autokosten pro km** = Summe Tankbelege / Δ km — Durchschnitt über alle Belege.
 - **Ticket** zählt jeden Monat voll mit dem Preis, der in dem Monat galt (jüngster Eintrag mit Gültig-ab ≤ Monatsende).
-- **Monatskosten** = Auto-km × €/km + Ticketpreis. **Nur Auto** = alle km × €/km. **Nur Zug** = Ticketpreis.
+- **Zugfahrten haben keine km** – das Ticket kostet pauschal, gezählt werden nur die Fahrten.
+- **Monatskosten** = Auto-km × €/km + Ticketpreis.
+  **Nur Auto** = (Auto-km + Zugfahrten × Standardstrecke) × €/km. **Nur Zug** = Ticketpreis.
+- **Ticket pro Zugfahrt** = Ticketpreis / Zugfahrten im Monat, zum Vergleich mit Standardstrecke × €/km.
 - Auto-Fixkosten werden schon gespeichert, fließen aber erst in Version 2 in die Auswertung ein.
