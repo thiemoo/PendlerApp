@@ -28,6 +28,11 @@ application {
 // ./gradlew :desktop:installExe  baut die .exe (mit eingebautem Java) und kopiert sie nach
 // %LOCALAPPDATA%\Programs\Fahrtkosten-Tracker. Die Desktop-Verknüpfung zeigt dorthin
 // und bleibt nach einem erneuten installExe gültig.
+//
+// Smart App Control (Windows 11) blockiert die von jpackage erzeugte .exe, weil sie nicht signiert ist –
+// und nach jedem Neubau erneut, weil sie dann wieder „unbekannt“ ist. Deshalb kommt zusätzlich das
+// signierte javaw.exe des JDK (Eclipse Foundation) ins Programm; die Verknüpfung startet die App darüber:
+//   runtime\bin\javaw.exe -cp "<Programmordner>\app\*" de.pendler.desktop.PendlerApp
 
 val appName = "Fahrtkosten-Tracker"
 val jpackageDir = layout.buildDirectory.dir("jpackage")
@@ -57,6 +62,12 @@ val packageExe = tasks.register<Exec>("packageExe") {
         "--vendor", "Thiemo",
         "--description", "Was Pendeln mit Auto und Zug pro Monat kostet",
     )
+
+    // jpackage lässt die Java-Starter weg; das signierte javaw.exe passt zur gleichen JDK-Version wie die Runtime
+    val javaw = jdk.file("bin/javaw.exe").asFile
+    doLast {
+        javaw.copyTo(File(outDir, "$appName/runtime/bin/javaw.exe"), overwrite = true)
+    }
 }
 
 tasks.register<Sync>("installExe") {

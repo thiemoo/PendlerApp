@@ -20,6 +20,14 @@ Als Windows-Programm (mit eingebautem Java, kein IntelliJ nötig):
 Das installiert `Fahrtkosten-Tracker.exe` nach `%LOCALAPPDATA%\Programs\Fahrtkosten-Tracker`.
 Nach Code-Änderungen einfach erneut ausführen – eine Desktop-Verknüpfung dorthin bleibt gültig
 (die App vorher schließen).
+
+**Smart App Control (Windows 11)** blockiert die `.exe`, weil sie nicht signiert ist, und nach jedem Neubau
+erneut. Deshalb legt `installExe` das signierte `javaw.exe` des JDK mit in den Programmordner. Die
+Desktop-Verknüpfung startet die App darüber, ohne die unsignierte `.exe`:
+
+- Ziel: `%LOCALAPPDATA%\Programs\Fahrtkosten-Tracker\runtime\bin\javaw.exe`
+- Argumente: `-cp "%LOCALAPPDATA%\Programs\Fahrtkosten-Tracker\app\*" de.pendler.desktop.PendlerApp`
+- Ausführen in: `%LOCALAPPDATA%\Programs\Fahrtkosten-Tracker\app`
 Tests: `./gradlew test`
 
 Die Daten liegen in `~/.pendlerapp/pendler.db` (SQLite). Andere Datei: JVM-Option `-Dpendler.db=pfad/zur.db`.
