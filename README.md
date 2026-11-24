@@ -63,7 +63,12 @@ Die eingegebenen Stationen werden an diese Dienste geschickt, alle anderen Daten
   oder liegen mehr als 3.000 km dazwischen, fragt die App vor dem Speichern nach (wahrscheinlicher Tippfehler).
 - **Ticket** zählt jeden Monat voll mit dem Preis, der in dem Monat galt (jüngster Eintrag mit Gültig-ab ≤ Monatsende).
   Gekündigt: Preis 0 € ab dem Kündigungsdatum eintragen.
-- **Zugfahrten haben keine km** – das Ticket kostet pauschal, gezählt werden nur die Fahrten.
+- **Bahn-km sind optional** – das Ticket kostet pauschal, gezählt werden die Fahrten. Mit Bahn-km zeigt die
+  Auswertung zusätzlich den Ticketpreis pro Bahn-km (nur wenn alle Zugfahrten des Monats km haben).
+  „Bahnstrecke berechnen“ holt eine typische Werktagsverbindung um 7:30 Uhr von
+  [Transitous](https://transitous.org) und berechnet die km aus dem Streckenverlauf (Fußwege zählen nicht).
+  Für „nur Auto“ zählen Pendel-Zugfahrten weiter mit der Standardstrecke (Straße); private Zugfahrten mit
+  Bahn-km gehen in der Ansicht „Mit Privatfahrten“ mit ihren km in „nur Auto“ ein (Näherung Bahn-km ≈ Straßen-km).
 - **Privatfahrten** (Häkchen pro Fahrt, z. B. Ausflug nach Nürnberg) zählen nicht zum Pendeln und stehen getrennt;
   alle folgenden Werte enthalten nur Pendelfahrten. In der Auswertung schaltet „Mit Privatfahrten“ sie dazu:
   private Autofahrten zählen mit ihrem Sprit in allen Szenarien (auch bei „nur Zug“, weil sie nicht mit dem Zug

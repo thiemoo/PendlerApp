@@ -24,6 +24,10 @@ public record Monatsauswertung(
         double privatAutoKm,
         int privatAutoFahrten,
         int privatZugFahrten,
+        double zugKm,
+        int zugFahrtenMitKm,
+        double privatZugKm,
+        int privatZugFahrtenMitKm,
         boolean autokostenBekannt,
         double autokostenProKm,
         double autokosten,
@@ -99,8 +103,33 @@ public record Monatsauswertung(
         return autokosten(mitPrivat) + ticketpreis;
     }
 
+    /**
+     * Mit Privatfahrten kommen private Autofahrten dazu und private Zugfahrten mit bekannten Bahn-km,
+     * als wären sie mit dem Auto gefahren worden (Bahn-km ≈ Straßen-km, eine Näherung).
+     */
     public double nurAuto(boolean mitPrivat) {
-        return nurAuto + (mitPrivat ? privatAutokosten : 0);
+        return nurAuto + (mitPrivat ? privatAutokosten + privatZugKm * autokostenProKm : 0);
+    }
+
+    // ---------- Bahn-km (optional pro Zugfahrt) ----------
+
+    public double zugKm(boolean mitPrivat) {
+        return zugKm + (mitPrivat ? privatZugKm : 0);
+    }
+
+    /** true, wenn für jede Zugfahrt km eingetragen sind (sonst sind Bahn-km und €/km nur ein Teilbild). */
+    public boolean zugKmVollstaendig(boolean mitPrivat) {
+        return zugFahrtenMitKm + (mitPrivat ? privatZugFahrtenMitKm : 0) == zugFahrten(mitPrivat);
+    }
+
+    public int zugFahrtenMitKm(boolean mitPrivat) {
+        return zugFahrtenMitKm + (mitPrivat ? privatZugFahrtenMitKm : 0);
+    }
+
+    /** Ticketpreis pro Bahn-km; NaN, wenn keine Bahn-km bekannt. Nur aussagekräftig bei vollständigen km. */
+    public double ticketProZugKm(boolean mitPrivat) {
+        double km = zugKm(mitPrivat);
+        return km > 0 ? ticketpreis / km : Double.NaN;
     }
 
     public double nurZug(boolean mitPrivat) {

@@ -69,6 +69,7 @@ public final class AuswertungAnsicht implements Ansicht {
         tabelle.getColumns().add(Ui.spalte("Monat", m -> Ui.MONAT_KURZ.format(m.monat())));
         tabelle.getColumns().add(Ui.spalte("Auto-km", m -> Ui.km(m.autoKm(mitPrivat))));
         tabelle.getColumns().add(Ui.spalte("Zugfahrten", m -> String.valueOf(m.zugFahrten(mitPrivat))));
+        tabelle.getColumns().add(Ui.spalte("Bahn-km", this::bahnKmText));
         tabelle.getColumns().add(Ui.spalte("Auto", m -> autoBetrag(m, m.autokosten(mitPrivat), m.autoFahrten(mitPrivat))));
         tabelle.getColumns().add(Ui.spalte("Ticket", m -> Ui.euro(m.ticketpreis())));
         tabelle.getColumns().add(Ui.spalte("Tatsächlich", m -> autoBetrag(m, m.gesamtkosten(mitPrivat), m.autoFahrten(mitPrivat))));
@@ -112,6 +113,14 @@ public final class AuswertungAnsicht implements Ansicht {
 
     private static Preferences einstellungsspeicher() {
         return Preferences.userNodeForPackage(AuswertungAnsicht.class);
+    }
+
+    /** Bahn-km des Monats; „(2 von 3)“, wenn nicht bei jeder Zugfahrt km eingetragen sind. */
+    private String bahnKmText(Monatsauswertung m) {
+        if (m.zugFahrtenMitKm(mitPrivat) == 0) return "–";
+        String km = Ui.km(m.zugKm(mitPrivat));
+        return m.zugKmVollstaendig(mitPrivat) ? km
+                : km + " (" + m.zugFahrtenMitKm(mitPrivat) + " von " + m.zugFahrten(mitPrivat) + ")";
     }
 
     /** Privatfahrten des Monats, z. B. „2× Zug · 1× Auto (3,20 €)“ – nicht in den Pendelkosten enthalten. */
@@ -195,8 +204,13 @@ public final class AuswertungAnsicht implements Ansicht {
             ticketProFahrt.setText(Ui.euro(aktuell.ticketProZugfahrt(mitPrivat)));
             String privatAnteil = mitPrivat && aktuell.privatZugFahrten() > 0
                     ? " (davon " + aktuell.privatZugFahrten() + " privat)" : "";
+            // Ticket pro Bahn-km nur, wenn bei allen Zugfahrten km eingetragen sind – sonst wäre der Wert zu hoch
+            String proKmZug = aktuell.zugKmVollstaendig(mitPrivat) && !Double.isNaN(aktuell.ticketProZugKm(mitPrivat))
+                    ? " · " + Ui.euroProKm(aktuell.ticketProZugKm(mitPrivat)) + " (Auto " + (proKm.isPresent()
+                    ? Ui.euroProKm(proKm.getAsDouble()) : "–") + ")"
+                    : "";
             ticketProFahrtDetail.setText(Ui.euro(aktuell.ticketpreis()) + " / " + zugfahrten + " Fahrten" + privatAnteil
-                    + mitAuto + lohntAb);
+                    + proKmZug + mitAuto + lohntAb);
         }
 
         List<Monatsauswertung> monate = r.alleMonate(YearMonth.now());

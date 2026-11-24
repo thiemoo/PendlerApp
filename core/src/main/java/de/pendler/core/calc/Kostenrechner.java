@@ -174,8 +174,9 @@ public final class Kostenrechner {
     // ---------- Monate ----------
 
     public Monatsauswertung auswerten(YearMonth monat) {
-        double autoKm = 0, privatAutoKm = 0;
+        double autoKm = 0, privatAutoKm = 0, zugKm = 0, privatZugKm = 0;
         int autoFahrten = 0, zugFahrten = 0, privatAutoFahrten = 0, privatZugFahrten = 0;
+        int zugMitKm = 0, privatZugMitKm = 0;
         for (Fahrt f : fahrten) {
             if (!YearMonth.from(f.datum()).equals(monat)) continue;
             boolean auto = f.verkehrsmittel() == Verkehrsmittel.AUTO;
@@ -185,12 +186,20 @@ public final class Kostenrechner {
                     privatAutoFahrten++;
                 } else {
                     privatZugFahrten++;
+                    if (f.kmBekannt()) {
+                        privatZugKm += f.km();
+                        privatZugMitKm++;
+                    }
                 }
             } else if (auto) {
                 autoKm += f.km();
                 autoFahrten++;
             } else {
                 zugFahrten++;
+                if (f.kmBekannt()) {
+                    zugKm += f.km();
+                    zugMitKm++;
+                }
             }
         }
         OptionalDouble proKm = autokostenProKm(monat);
@@ -202,6 +211,7 @@ public final class Kostenrechner {
         return new Monatsauswertung(monat,
                 autoKm, autoFahrten, zugFahrten,
                 privatAutoKm, privatAutoFahrten, privatZugFahrten,
+                zugKm, zugMitKm, privatZugKm, privatZugMitKm,
                 proKm.isPresent(), kmPreis,
                 autoKm * kmPreis,
                 privatAutoKm * kmPreis,

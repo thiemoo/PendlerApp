@@ -109,6 +109,38 @@ class PendelVergleichTest {
         assertEquals(21.5, m.ticketProZugfahrt(true), EPS); // Ticket zweimal genutzt
     }
 
+    private static Fahrt zugMitKm(String datum, double km, boolean privat) {
+        return new Fahrt(null, LocalDate.parse(datum), Verkehrsmittel.ZUG, km, "", privat);
+    }
+
+    @Test
+    void bahnKmErgebenTicketpreisProKm() {
+        var m = november(List.of(
+                zugMitKm("2026-11-02", 150, false),
+                zugMitKm("2026-11-03", 150, false),
+                zugMitKm("2026-11-08", 320, true)),   // Ausflug Nürnberg hin und zurück
+                KUENDBAR);
+        assertEquals(300, m.zugKm(false), EPS);
+        assertEquals(43.0 / 300, m.ticketProZugKm(false), EPS);
+        assertEquals(620, m.zugKm(true), EPS);
+        assertEquals(43.0 / 620, m.ticketProZugKm(true), EPS);
+        assertTrue(m.zugKmVollstaendig(true));
+        // Pendel-"nur Auto" nutzt weiter die Standardstrecke (Straße), nicht die Bahn-km
+        assertEquals(2 * 60 * 0.10, m.nurAuto(false), EPS);
+        // mit Privatfahrten: der Nürnberg-Ausflug wäre mit dem Auto 320 km × 0,10 € gewesen
+        assertEquals(12 + 32, m.nurAuto(true), EPS);
+        assertEquals(43, m.nurZug(true), EPS);
+    }
+
+    @Test
+    void fehlendeBahnKmWerdenAlsUnvollstaendigErkannt() {
+        var m = november(List.of(zugMitKm("2026-11-02", 150, false), zug("2026-11-03")), KUENDBAR);
+        assertFalse(m.zugKmVollstaendig(false));
+        assertEquals(1, m.zugFahrtenMitKm(false));
+        assertEquals(150, m.zugKm(false), EPS);
+        assertTrue(Double.isNaN(november(List.of(zug("2026-11-03")), KUENDBAR).ticketProZugKm(false)));
+    }
+
     @Test
     void alteMonateBehaltenIhrenSpritpreis() {
         var belege = List.of(

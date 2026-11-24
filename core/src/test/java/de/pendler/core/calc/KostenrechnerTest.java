@@ -137,8 +137,10 @@ class KostenrechnerTest {
     }
 
     @Test
-    void zugfahrtenHabenKeineKm() {
-        assertEquals(0, new Fahrt(null, LocalDate.now(), Verkehrsmittel.ZUG, 37, "").km(), EPS);
+    void zugfahrtenHabenOptionaleKm() {
+        assertEquals(37, new Fahrt(null, LocalDate.now(), Verkehrsmittel.ZUG, 37, "").km(), EPS);
+        assertFalse(Fahrt.zug(null, LocalDate.now(), null).kmBekannt());
+        assertThrows(IllegalArgumentException.class, () -> new Fahrt(null, LocalDate.now(), Verkehrsmittel.ZUG, -1, ""));
         assertEquals(0, Fahrt.zug(null, LocalDate.now(), null).km(), EPS);
     }
 

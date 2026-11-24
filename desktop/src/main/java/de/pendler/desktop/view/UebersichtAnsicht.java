@@ -156,7 +156,7 @@ public final class UebersichtAnsicht implements Ansicht {
         for (Fahrt f : fahrten) {
             eintraege.add(new Eintrag(f.datum(), f.id(), Ui.datum(f.datum()) + (f.privat() ? "   Privatfahrt   " : "   Fahrt   ")
                     + f.verkehrsmittel().anzeigename()
-                    + (f.verkehrsmittel() == Verkehrsmittel.AUTO ? " · " + Ui.km(f.km()) : "")
+                    + (f.kmBekannt() ? " · " + Ui.km(f.km()) : "")
                     + (f.hatNotiz() ? " · „" + f.notiz() + "“" : "")));
         }
         letzte.getItems().setAll(eintraege.stream()

@@ -65,8 +65,6 @@ public final class SqliteRepository implements PendlerRepository, AutoCloseable 
             if (!spalteVorhanden(st, "fahrt", "privat")) {
                 st.executeUpdate("ALTER TABLE fahrt ADD COLUMN privat INTEGER NOT NULL DEFAULT 0");
             }
-            // Zugfahrten haben keine km mehr (früher eingegebene Werte wurden nie sinnvoll genutzt)
-            st.executeUpdate("UPDATE fahrt SET km = 0 WHERE verkehrsmittel = 'ZUG' AND km <> 0");
             st.executeUpdate("""
                     CREATE TABLE IF NOT EXISTS ticketpreis (
                         id         INTEGER PRIMARY KEY AUTOINCREMENT,
