@@ -49,7 +49,14 @@ val packageExe = tasks.register<Exec>("packageExe") {
 
     inputs.dir(libDir)
     outputs.dir(outDir)
-    doFirst { delete(outDir) }
+    val istWindows = osName.contains("win")
+    doFirst {
+        if (!istWindows) {
+            throw GradleException("packageExe/installExe bauen ein Windows-Programm und laufen nur unter Windows. "
+                    + "Auf diesem Rechner die App mit ./gradlew :desktop:run starten.")
+        }
+        delete(outDir)
+    }
 
     executable = jdk.file("bin/jpackage.exe").asFile.absolutePath
     args(

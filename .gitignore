@@ -1,6 +1,18 @@
+# Gradle
 .gradle/
 build/
+
+# IntelliJ
 .idea/
 out/
 *.iml
+
+# VS Code / Eclipse (die Java-Erweiterung von VS Code legt diese an)
+.vscode/
+bin/
+.project
+.classpath
+.settings/
+
+# Daten
 *.db
