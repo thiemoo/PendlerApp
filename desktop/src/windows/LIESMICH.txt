@@ -1,0 +1,44 @@
+Fahrtkosten-Tracker
+===================
+
+Was kostet Pendeln im Monat wirklich, wenn man mal mit dem Auto und mal mit dem Zug fährt?
+Java ist schon eingebaut, es muss nichts installiert werden.
+
+
+Starten
+-------
+
+1. Den ganzen Ordner "Fahrtkosten-Tracker" an einen festen Platz kopieren,
+   z. B. nach "Dokumente". (Nicht aus der ZIP-Datei heraus starten.)
+2. Doppelklick auf "Fahrtkosten-Tracker starten.bat".
+3. Für eine Desktop-Verknüpfung: Rechtsklick auf "Fahrtkosten-Tracker starten.bat"
+   -> "Weitere Optionen anzeigen" -> "Senden an" -> "Desktop (Verknüpfung erstellen)".
+
+Zeigt Windows "Der Computer wurde durch Windows geschützt", auf "Weitere Informationen"
+und dann "Trotzdem ausführen" klicken. Das kommt, weil die App von einer Privatperson stammt
+und nicht von einer Firma digital signiert ist.
+
+Die Datei "Fahrtkosten-Tracker.exe" funktioniert auch, wird aber von Windows 11 mit
+eingeschalteter "Intelligenter App-Steuerung" (Smart App Control) blockiert.
+Deshalb besser immer die .bat-Datei nehmen.
+
+
+Erste Schritte
+--------------
+
+Beim ersten Start öffnen sich die Einstellungen:
+- Preis des Deutschland-Tickets mit "Gültig ab" eintragen
+- Standardstrecke (km für Hin- und Rückweg) eintragen
+- Optional: Verbrauch laut Bordcomputer, damit die Autokosten sofort berechnet werden
+
+Danach nach jedem Tanken einen Tankbeleg und pro Pendeltag eine Fahrt eintragen.
+
+
+Deine Daten
+-----------
+
+Alles bleibt auf deinem Rechner in:  C:\Users\<Name>\.pendlerapp\pendler.db
+Nur bei "Route berechnen" und "Bahnstrecke berechnen" werden die eingegebenen Orte an
+OpenStreetMap bzw. Transitous geschickt (kostenlos, ohne Anmeldung).
+
+Neue Version: den alten Ordner löschen und den neuen hinkopieren. Die Daten bleiben erhalten.

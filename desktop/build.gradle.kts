@@ -35,6 +35,7 @@ application {
 //   runtime\bin\javaw.exe -cp "<Programmordner>\app\*" de.pendler.desktop.PendlerApp
 
 val appName = "Fahrtkosten-Tracker"
+val appVersion = "1.1.0"
 val jpackageDir = layout.buildDirectory.dir("jpackage")
 
 val packageExe = tasks.register<Exec>("packageExe") {
@@ -66,6 +67,7 @@ val packageExe = tasks.register<Exec>("packageExe") {
         "--main-jar", "desktop.jar",
         "--main-class", application.mainClass.get(),
         "--dest", outDir.absolutePath,
+        "--app-version", appVersion,
         "--vendor", "Thiemo",
         "--description", "Was Pendeln mit Auto und Zug pro Monat kostet",
     )
@@ -83,4 +85,18 @@ tasks.register<Sync>("installExe") {
     dependsOn(packageExe)
     from(jpackageDir.map { it.dir(appName) })
     into(File(System.getenv("LOCALAPPDATA") ?: System.getProperty("user.home"), "Programs/$appName"))
+}
+
+// ./gradlew :desktop:releaseZip  ->  desktop/build/release/Fahrtkosten-Tracker-<version>-windows.zip
+// Zum Weitergeben, z. B. als GitHub-Release: Programm samt Java, Start-Datei (über signiertes javaw.exe) und LIESMICH.
+tasks.register<Zip>("releaseZip") {
+    group = "distribution"
+    description = "Packt $appName als ZIP zum Weitergeben (Windows)."
+    dependsOn(packageExe)
+    archiveFileName.set("$appName-$appVersion-windows.zip")
+    destinationDirectory.set(layout.buildDirectory.dir("release"))
+    into(appName) {
+        from(jpackageDir.map { it.dir(appName) })
+        from("src/windows")
+    }
 }

@@ -47,6 +47,17 @@ Verknüpfung auf das mitgelieferte, signierte Java starten:
 - **Ziel:** `%LOCALAPPDATA%\Programs\Fahrtkosten-Tracker\runtime\bin\javaw.exe -cp "%LOCALAPPDATA%\Programs\Fahrtkosten-Tracker\app\*" de.pendler.desktop.PendlerApp`
 - **Ausführen in:** `%LOCALAPPDATA%\Programs\Fahrtkosten-Tracker\app`
 
+## Zum Weitergeben
+
+```bash
+./gradlew :desktop:releaseZip
+```
+
+Erstellt `desktop/build/release/Fahrtkosten-Tracker-<Version>-windows.zip` mit Programm, eingebautem Java,
+der Start-Datei `Fahrtkosten-Tracker starten.bat` und einer `LIESMICH.txt`. Diese ZIP auf GitHub unter
+*Releases* hochladen – wer sie herunterlädt, braucht nichts zu installieren. Die Version steht in
+`desktop/build.gradle.kts` (`appVersion`).
+
 ## Daten
 
 Alles liegt lokal in `~/.pendlerapp/pendler.db` (SQLite). Nur für Routen- und Bahnstrecken werden die
