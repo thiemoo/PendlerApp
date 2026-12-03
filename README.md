@@ -14,13 +14,22 @@ tatsächlichen Kosten mit „nur Auto“ und „nur Zug“.
 
 ## Starten
 
-Voraussetzung: JDK 21.
+Voraussetzung: irgendein JDK ab Version 17, z. B. von [Adoptium](https://adoptium.net).
+Fehlt das benötigte JDK 21, lädt Gradle es beim ersten Start selbst herunter.
 
 ```bash
+git clone https://github.com/thiemoo/PendlerApp.git
+cd PendlerApp
 ./gradlew :desktop:run
 ```
 
-In IntelliJ den Ordner als Gradle-Projekt öffnen und `de.pendler.desktop.PendlerApp` starten.
+Unter Windows in der Eingabeaufforderung `gradlew :desktop:run` statt `./gradlew …`.
+
+- **IntelliJ:** Ordner als Gradle-Projekt öffnen und `de.pendler.desktop.PendlerApp` starten.
+- **VS Code:** Erweiterung „Extension Pack for Java“ installieren, Ordner öffnen und im Terminal
+  `./gradlew :desktop:run` ausführen (oder in `PendlerApp.java` auf „Run“ klicken).
+
+Läuft unter Windows, macOS und Linux. Jeder Rechner hat seine eigenen Daten.
 
 ## Windows-Programm bauen
 
@@ -28,7 +37,7 @@ In IntelliJ den Ordner als Gradle-Projekt öffnen und `de.pendler.desktop.Pendle
 ./gradlew :desktop:installExe
 ```
 
-Baut das Programm (Java ist eingebaut) und installiert es nach
+Nur unter Windows. Baut das Programm (Java ist eingebaut) und installiert es nach
 `%LOCALAPPDATA%\Programs\Fahrtkosten-Tracker`. Nach Änderungen einfach erneut ausführen,
 vorher die App schließen.
 
